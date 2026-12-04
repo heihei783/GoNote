@@ -1,0 +1,212 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-primary: #8b7bff;
+  --color-background-light: #f3f1ff;
+  --color-background-dark: #131029;
+  --color-card-dark: #1e1940;
+  --color-card-light: #ffffff;
+  --color-border-dark: #352e63;
+  --color-border-light: #e4dff8;
+
+  --font-display: "Inter", "sans-serif";
+
+  --radius: 0.25rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+}
+
+/* Starry Twilight Anime Meadow Background (Night & Day) */
+.anime-starry-bg {
+  background-color: #f3f0ff;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(125, 211, 252, 0.45), transparent 65%),
+    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(253, 230, 138, 0.45), transparent 65%),
+    radial-gradient(ellipse 90% 45% at 20% 100%, rgba(196, 181, 253, 0.45), transparent 70%),
+    linear-gradient(180deg, #e0f2fe 0%, #f3e8ff 54%, #fef3c7 100%);
+  background-attachment: fixed;
+}
+
+.dark .anime-starry-bg {
+  background-color: #131029;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 55% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
+    radial-gradient(ellipse 80% 50% at 20% 25%, rgba(168, 85, 247, 0.28), transparent 70%),
+    radial-gradient(ellipse 90% 45% at 50% 100%, rgba(56, 189, 248, 0.24), transparent 70%),
+    linear-gradient(180deg, #161130 0%, #241948 48%, #162247 100%);
+  background-attachment: fixed;
+}
+
+@keyframes anime-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes anime-float {
+  0%, 100% { transform: translateY(0px) rotate(0deg); opacity: 0.55; }
+  50% { transform: translateY(-12px) rotate(18deg); opacity: 0.95; }
+}
+
+@keyframes anime-shooting {
+  0% { transform: translate3d(0, 0, 0) rotate(22deg); opacity: 0; }
+  6% { opacity: 0.9; }
+  18% { transform: translate3d(260px, 105px, 0) rotate(22deg); opacity: 0; }
+  100% { transform: translate3d(260px, 105px, 0) rotate(22deg); opacity: 0; }
+}
+
+.anime-twinkle {
+  animation: anime-twinkle 3.5s ease-in-out infinite;
+}
+
+.anime-float {
+  animation: anime-float 5.5s ease-in-out infinite;
+}
+
+.anime-shooting-star {
+  animation: anime-shooting 9s ease-in-out infinite;
+}
+
+/* Custom base styles to match the body of the provided HTML */
+@layer base {
+  body {
+    @apply font-display bg-background-light dark:bg-background-dark text-gray-900 dark:text-white antialiased;
+  }
+}
+
+/* Quill Editor Dark Mode Styles */
+.dark .ql-toolbar {
+  background-color: #282839;
+  border-color: #2d2d3f !important;
+}
+
+.dark .ql-container {
+  background-color: #1e1e2d;
+  border-color: #2d2d3f !important;
+}
+
+.dark .ql-editor {
+  color: #e5e7eb;
+}
+
+.dark .ql-editor.ql-blank::before {
+  color: #6b7280;
+}
+
+.dark .ql-toolbar button {
+  color: #9ca3af;
+}
+
+.dark .ql-toolbar button:hover {
+  color: #fff;
+}
+
+.dark .ql-toolbar button.ql-active {
+  color: #6467f2;
+}
+
+.dark .ql-toolbar .ql-stroke {
+  stroke: #9ca3af;
+}
+
+.dark .ql-toolbar button:hover .ql-stroke,
+.dark .ql-toolbar button.ql-active .ql-stroke {
+  stroke: #6467f2;
+}
+
+.dark .ql-toolbar .ql-fill {
+  fill: #9ca3af;
+}
+
+.dark .ql-toolbar button:hover .ql-fill,
+.dark .ql-toolbar button.ql-active .ql-fill {
+  fill: #6467f2;
+}
+
+.dark .ql-toolbar .ql-picker {
+  color: #9ca3af;
+}
+
+.dark .ql-toolbar .ql-picker-options {
+  background-color: #282839;
+  border-color: #2d2d3f;
+}
+
+/* Prose styles for markdown rendering */
+.prose pre {
+  background-color: #1e1e2d;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.prose code {
+  background-color: #f3f4f6;
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+}
+
+.dark .prose code {
+  background-color: #282839;
+  color: #e5e7eb;
+}
+
+.dark .prose pre code {
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+   Mobile / native shell adjustments
+   --------------------------------------------------------------------------- */
+
+/* Kill the grey flash on tap, and remove the 300ms double-tap delay. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role="button"],
+a,
+label,
+select {
+  touch-action: manipulation;
+}
+
+/* Filters row and other horizontal scrollers (class used by Dashboard). */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* iOS zooms any focused input whose font-size is below 16px. */
+@supports (-webkit-touch-callout: none) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* Keep the Quill toolbar reachable while scrolling a long note on a phone. */
+@media (max-width: 767px) {
+  .ql-toolbar.ql-snow {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background-color: #ffffff;
+    padding: 6px 4px;
+  }
+
+  .dark .ql-toolbar.ql-snow {
+    background-color: #282839;
+  }
+
+  .ql-editor {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- Background rounded square -->
+  <rect width="48" height="48" rx="10" ry="10" fill="#6467f2"/>
+  
+  <!-- Edit Note Icon (simplified from Material Icons) -->
+  <g fill="white" transform="translate(8, 8) scale(1.33)">
+    <!-- Paper/Note shape -->
+    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+    <!-- Lines representing text -->
+    <rect x="3" y="22" width="12" height="1.5" rx="0.5" opacity="0.7"/>
+  </g>
+</svg>

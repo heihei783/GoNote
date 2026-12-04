@@ -1,0 +1,11 @@
+{
+  "name": "simple-note-app-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/frontend",
+    "build": "npm run build --workspaces"
+  }
+}

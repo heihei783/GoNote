@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build outputs
+dist/
+apps/*/dist/
+bin/
+tmp/
+coverage/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Capacitor generated native projects & mobile build artifacts
+apps/frontend/android/
+apps/frontend/ios/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.ipa
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Databases & local data
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

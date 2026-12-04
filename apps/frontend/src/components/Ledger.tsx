@@ -1,0 +1,754 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import toast from 'react-hot-toast';
+import { localLedgerService } from '../services/local/ledgerService';
+import {
+  formatCents,
+  transactionsToCSV,
+  transactionsToJSON,
+  triggerBrowserDownload,
+} from '../lib/export';
+import { isSpreadsheetFilename, parseImportedBillsAsync } from '../lib/import';
+import { useI18n } from '../i18n/I18nContext';
+import CollapsibleSection from './CollapsibleSection';
+import { SelectMenu } from './ui/SelectMenu';
+import type {
+  LedgerAccount,
+  LedgerCategory,
+  LedgerTransaction,
+  MonthlySummary,
+  TransactionType,
+  TrendGranularity,
+  TrendPoint,
+} from '../types';
+
+function currentMonth(): string {
+  return new Date().toISOString().slice(0, 7);
+}
+
+function buildMonthOptions(isEn: boolean): Array<{ value: string; label: string }> {
+  const now = new Date();
+  const options: Array<{ value: string; label: string }> = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = isEn ? val : `${d.getFullYear()}年${d.getMonth() + 1}月`;
+    options.push({ value: val, label });
+  }
+  return options;
+}
+
+const Ledger = () => {
+  const { locale } = useI18n();
+  const en = locale === 'en';
+
+  const [month, setMonth] = useState(currentMonth);
+  const [granularity, setGranularity] = useState<TrendGranularity>('week');
+  const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
+  const [categories, setCategories] = useState<LedgerCategory[]>([]);
+  const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
+  const [summary, setSummary] = useState<MonthlySummary | null>(null);
+  const [trend, setTrend] = useState<TrendPoint[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Quick-record form state
+  const [showForm, setShowForm] = useState(false);
+  const [txType, setTxType] = useState<TransactionType>('expense');
+  const [amountYuan, setAmountYuan] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [merchant, setMerchant] = useState('');
+  const [note, setNote] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Custom account form
+  const [newAcctName, setNewAcctName] = useState('');
+  const [newAcctBalance, setNewAcctBalance] = useState('');
+
+  // Custom category form
+  const [catTab, setCatTab] = useState<TransactionType>('expense');
+  const [newCatName, setNewCatName] = useState('');
+
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const monthOptions = useMemo(() => buildMonthOptions(en), [en]);
+
+  const loadLedger = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [accts, cats, txs, sum, trendData] = await Promise.all([
+        localLedgerService.getAccounts(),
+        localLedgerService.getCategories(),
+        localLedgerService.listTransactions({ month, limit: 200 }),
+        localLedgerService.getMonthlySummary(month),
+        localLedgerService.getTrendStats(granularity),
+      ]);
+      setAccounts(accts);
+      setCategories(cats);
+      setTransactions(txs);
+      setSummary(sum);
+      setTrend(trendData);
+      if ((!accountId || !accts.some((a) => a.id === accountId)) && accts.length > 0) {
+        setAccountId(accts[0].id);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Failed to load ledger' : '加载账单失败');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [month, granularity, accountId, en]);
+
+  useEffect(() => {
+    void loadLedger();
+    const onExternalUpdate = () => void loadLedger();
+    window.addEventListener('gonote:ledger-updated', onExternalUpdate);
+    return () => window.removeEventListener('gonote:ledger-updated', onExternalUpdate);
+  }, [loadLedger]);
+
+  const filteredCategories = categories.filter((c) => c.tx_type === txType);
+  const managedCategories = categories.filter((c) => c.tx_type === catTab);
+  const totalBalanceCents = accounts.reduce((acc, a) => acc + a.balance_cents, 0);
+  const maxTrendCents = Math.max(
+    100,
+    ...trend.flatMap((p) => [p.income_cents, p.expense_cents]),
+  );
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = Number.parseFloat(amountYuan);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      toast.error(en ? 'Amount must be greater than 0' : '请输入大于 0 的金额');
+      return;
+    }
+    if (!accountId) {
+      toast.error(en ? 'Please select an account' : '请选择账户');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await localLedgerService.createTransaction({
+        account_id: accountId,
+        category_id: categoryId || filteredCategories[0]?.id,
+        tx_type: txType,
+        amount_cents: Math.round(parsed * 100),
+        merchant: merchant.trim() || undefined,
+        note: note.trim() || undefined,
+      });
+      toast.success(en ? 'Saved' : '记账成功');
+      setAmountYuan('');
+      setMerchant('');
+      setNote('');
+      setShowForm(false);
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Failed to save' : '记账失败');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await localLedgerService.deleteTransaction(id);
+      toast.success(en ? 'Deleted & balance restored' : '已删除并回滚账户余额');
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Delete failed' : '删除失败');
+    }
+  };
+
+  const handleAddAccount = async () => {
+    const name = newAcctName.trim();
+    if (!name) return;
+    const initYuan = Number.parseFloat(newAcctBalance || '0');
+    try {
+      await localLedgerService.createAccount({
+        name,
+        balance_cents: Number.isFinite(initYuan) ? Math.round(initYuan * 100) : 0,
+      });
+      setNewAcctName('');
+      setNewAcctBalance('');
+      toast.success(en ? 'Account added' : '账户已添加');
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Failed to add account' : '添加失败');
+    }
+  };
+
+  const handleDeleteAccount = async (id: string) => {
+    try {
+      await localLedgerService.deleteAccount(id);
+      toast.success(en ? 'Account deleted' : '账户已删除');
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Delete failed' : '删除失败');
+    }
+  };
+
+  const handleAddCategory = async () => {
+    const name = newCatName.trim();
+    if (!name) return;
+    try {
+      await localLedgerService.createCategory({ name, tx_type: catTab });
+      setNewCatName('');
+      toast.success(en ? 'Category added' : '分类已添加');
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Failed to add category' : '添加失败');
+    }
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    try {
+      await localLedgerService.deleteCategory(id);
+      toast.success(en ? 'Category deleted' : '分类已删除');
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Delete failed' : '删除失败');
+    }
+  };
+
+  const handleExportSelect = (format: string) => {
+    if (!format || transactions.length === 0) return;
+    if (format === 'csv') {
+      const csv = transactionsToCSV(transactions);
+      triggerBrowserDownload(`gonote-ledger-${month}.csv`, csv, 'text/csv;charset=utf-8;');
+      toast.success(en ? 'CSV exported' : '已导出 CSV 账单');
+    } else if (format === 'json') {
+      const json = transactionsToJSON(transactions, summary ?? undefined);
+      triggerBrowserDownload(`gonote-ledger-${month}.json`, json, 'application/json;charset=utf-8;');
+      toast.success(en ? 'JSON exported' : '已导出 JSON 数据包');
+    }
+  };
+
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      const items = isSpreadsheetFilename(file.name)
+        ? await parseImportedBillsAsync(file.name, await file.arrayBuffer())
+        : await parseImportedBillsAsync(file.name, await file.text());
+      if (items.length === 0) {
+        toast.error(en ? 'No valid bills found in file' : '未在文件中识别到有效账单记录');
+        return;
+      }
+      const count = await localLedgerService.importTransactions(items);
+      toast.success(en ? `Imported ${count} bills` : `成功导入 ${count} 条账单`);
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : en ? 'Import failed' : '导入失败');
+    }
+  };
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-4 pb-12">
+        <input
+          ref={importInputRef}
+          type="file"
+          accept=".csv,.json,.txt,.xlsx,.xls,text/csv,text/comma-separated-values,application/json,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,*/*"
+          className="hidden"
+          onChange={(e) => void handleImportFile(e)}
+        />
+
+        {/* Hero Monthly Summary Card */}
+        <div className="rounded-3xl bg-gradient-to-br from-[#2B205C]/95 via-[#6D4AFF]/85 to-[#38BDF8]/75 p-5 text-white shadow-xl shadow-indigo-950/30 border border-white/20 backdrop-blur-md space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <SelectMenu
+                ariaLabel={en ? 'Select month' : '选择月份'}
+                compact
+                value={month}
+                onChange={setMonth}
+                options={monthOptions}
+                triggerClassName="bg-white/15 dark:bg-white/15 border-white/20 text-white"
+              />
+              <span className="text-xs text-white/75">
+                {summary?.tx_count ?? 0} {en ? 'txs' : '笔'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => importInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-medium text-white border border-white/20 transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[15px]">upload_file</span>
+                <span>{en ? 'Import' : '导入'}</span>
+              </button>
+
+              <SelectMenu
+                ariaLabel={en ? 'Export bills' : '导出账单'}
+                compact
+                align="right"
+                value=""
+                placeholder={en ? 'Export' : '导出'}
+                disabled={transactions.length === 0}
+                onChange={handleExportSelect}
+                triggerClassName="bg-white/15 dark:bg-white/15 border-white/20 text-white"
+                options={[
+                  { value: 'csv', label: en ? 'Export CSV (Excel)' : '导出 CSV (Excel)' },
+                  { value: 'json', label: en ? 'Export JSON Backup' : '导出 JSON 备份' },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <div className="text-xs text-white/75">{en ? 'Monthly Balance' : '本月结余'}</div>
+              <div className="text-3xl font-bold tracking-tight mt-0.5">
+                ¥{formatCents(summary?.net_cents ?? 0)}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white text-primary px-4 py-2.5 text-sm font-semibold shadow-sm hover:bg-white/90 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                {showForm ? 'close' : 'add'}
+              </span>
+              <span>{showForm ? (en ? 'Close' : '收起') : (en ? 'Record' : '记一笔')}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/15 text-sm">
+            <div>
+              <span className="text-xs text-white/75">{en ? 'Expense' : '本月支出'}</span>
+              <div className="font-semibold text-base mt-0.5">
+                ¥{formatCents(summary?.total_expense_cents ?? 0)}
+              </div>
+            </div>
+            <div>
+              <span className="text-xs text-white/75">{en ? 'Income' : '本月收入'}</span>
+              <div className="font-semibold text-base mt-0.5">
+                ¥{formatCents(summary?.total_income_cents ?? 0)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Record Drawer */}
+        {showForm && (
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-4 sm:p-5 space-y-4 shadow-sm"
+          >
+            <div className="flex gap-2">
+              {(['expense', 'income'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => {
+                    setTxType(kind);
+                    setCategoryId('');
+                  }}
+                  className={`flex-1 rounded-xl py-2 text-sm font-medium transition-colors cursor-pointer ${
+                    txType === kind
+                      ? 'bg-primary text-white'
+                      : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  {kind === 'expense' ? (en ? 'Expense' : '支出') : (en ? 'Income' : '收入')}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">
+                  {en ? 'Amount' : '金额（元）'}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder="0.00"
+                  value={amountYuan}
+                  onChange={(e) => setAmountYuan(e.target.value)}
+                  className="w-full rounded-xl border border-border-light dark:border-white/15 bg-transparent px-3 py-2.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <div className="block text-xs text-gray-500 mb-1">{en ? 'Account' : '账户'}</div>
+                <SelectMenu
+                  ariaLabel={en ? 'Select account' : '选择账户'}
+                  value={accountId}
+                  onChange={setAccountId}
+                  options={accounts.map((a) => ({
+                    value: a.id,
+                    label: `${a.name} (¥${formatCents(a.balance_cents)})`,
+                  }))}
+                />
+              </div>
+
+              <div>
+                <div className="block text-xs text-gray-500 mb-1">{en ? 'Category' : '分类'}</div>
+                <SelectMenu
+                  ariaLabel={en ? 'Select category' : '选择分类'}
+                  value={categoryId || filteredCategories[0]?.id || ''}
+                  onChange={setCategoryId}
+                  options={filteredCategories.map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  }))}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder={en ? 'Merchant / Summary' : '商户 / 摘要（如：瑞幸咖啡）'}
+                value={merchant}
+                onChange={(e) => setMerchant(e.target.value)}
+                className="rounded-xl border border-border-light dark:border-white/15 bg-transparent px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder={en ? 'Note (optional)' : '备注（可选，用于 AI 分析近况）'}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="rounded-xl border border-border-light dark:border-white/15 bg-transparent px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmitting ? (en ? 'Saving...' : '保存中...') : (en ? 'Save' : '保存账单')}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Collapsible Income & Expense Trend Chart (Week / Month / Year) */}
+        <CollapsibleSection
+          title={en ? 'Income & Expense Trend' : '收支趋势图表'}
+          subtitle={en ? 'Visualize past week, months, or years' : '按周 / 月 / 年可视化对比收入与支出'}
+          icon="bar_chart"
+          defaultOpen={true}
+          rightSlot={
+            <div className="inline-flex rounded-xl bg-gray-100 dark:bg-white/10 p-0.5 text-xs">
+              {([
+                { id: 'week', label: en ? 'Week' : '周' },
+                { id: 'month', label: en ? 'Month' : '月' },
+                { id: 'year', label: en ? 'Year' : '年' },
+              ] as const).map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGranularity(g.id)}
+                  className={`rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                    granularity === g.id
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            <div className="flex items-center justify-end gap-4 text-xs text-gray-500 dark:text-gray-400">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />
+                {en ? 'Income' : '收入'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-rose-400" />
+                {en ? 'Expense' : '支出'}
+              </span>
+            </div>
+
+            <div className="grid grid-flow-col auto-cols-fr gap-2 items-end h-40 pt-4">
+              {trend.map((pt) => {
+                const incPct = Math.round((pt.income_cents / maxTrendCents) * 100);
+                const expPct = Math.round((pt.expense_cents / maxTrendCents) * 100);
+                return (
+                  <div key={pt.label} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                    <div className="flex items-end gap-1 h-28 w-full justify-center">
+                      <div
+                        title={`${pt.label} ${en ? 'Income' : '收入'}: ¥${formatCents(pt.income_cents)}`}
+                        className="w-2.5 sm:w-3.5 rounded-t-md bg-gradient-to-t from-emerald-500 to-teal-300 transition-all duration-300"
+                        style={{ height: `${pt.income_cents > 0 ? Math.max(incPct, 6) : 2}%` }}
+                      />
+                      <div
+                        title={`${pt.label} ${en ? 'Expense' : '支出'}: ¥${formatCents(pt.expense_cents)}`}
+                        className="w-2.5 sm:w-3.5 rounded-t-md bg-gradient-to-t from-rose-500 to-amber-300 transition-all duration-300"
+                        style={{ height: `${pt.expense_cents > 0 ? Math.max(expPct, 6) : 2}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate max-w-full">
+                      {pt.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </CollapsibleSection>
+
+        {/* Collapsible Account Balances & Custom Accounts */}
+        <CollapsibleSection
+          title={en ? 'Accounts & Assets' : '账户资产'}
+          subtitle={en ? 'Add or remove custom accounts' : '支持自定义新增或删除账户'}
+          badge={`${en ? 'Net' : '净资产'} ¥${formatCents(totalBalanceCents)}`}
+          icon="account_balance_wallet"
+          defaultOpen={false}
+        >
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {accounts.map((acct) => (
+                <div
+                  key={acct.id}
+                  className="flex items-center justify-between rounded-xl bg-gray-50 dark:bg-[#241E4E]/70 px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: acct.color || '#8B7BFF' }}
+                    />
+                    <span className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">
+                      {acct.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-sm font-semibold text-gray-900 dark:text-white">
+                      ¥{formatCents(acct.balance_cents)}
+                    </span>
+                    {accounts.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteAccount(acct.id)}
+                        title={en ? 'Delete account' : '删除账户'}
+                        className="text-gray-400 hover:text-rose-500 cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">close</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-border-light dark:border-white/10">
+              <input
+                type="text"
+                value={newAcctName}
+                onChange={(e) => setNewAcctName(e.target.value)}
+                placeholder={en ? 'New account name' : '新增账户名称（如：招商银行）'}
+                className="flex-1 min-w-[140px] rounded-xl border border-border-light dark:border-white/15 bg-transparent px-3 py-2 text-xs"
+              />
+              <input
+                type="number"
+                step="0.01"
+                value={newAcctBalance}
+                onChange={(e) => setNewAcctBalance(e.target.value)}
+                placeholder={en ? 'Initial balance' : '初始余额（元）'}
+                className="w-28 rounded-xl border border-border-light dark:border-white/15 bg-transparent px-3 py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void handleAddAccount()}
+                className="rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary/90 cursor-pointer"
+              >
+                {en ? '+ Add' : '+ 新增账户'}
+              </button>
+            </div>
+          </div>
+        </CollapsibleSection>
+
+        {/* Collapsible Category Management */}
+        <CollapsibleSection
+          title={en ? 'Custom Categories' : '收支分类管理'}
+          subtitle={en ? 'Customize expense and income categories' : '自由添加或删除支出与收入分类'}
+          badge={`${categories.length}`}
+          icon="category"
+          defaultOpen={false}
+        >
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              {(['expense', 'income'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setCatTab(k)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
+                    catTab === k
+                      ? 'bg-primary text-white'
+                      : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  {k === 'expense' ? (en ? 'Expense' : '支出分类') : (en ? 'Income' : '收入分类')}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {managedCategories.map((c) => (
+                <span
+                  key={c.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border-light dark:border-white/15 bg-gray-50 dark:bg-[#241E4E]/80 px-3 py-1 text-xs text-gray-800 dark:text-gray-200"
+                >
+                  <span>{c.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteCategory(c.id)}
+                    aria-label={en ? 'Delete category' : '删除分类'}
+                    className="text-gray-400 hover:text-rose-500 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">close</span>
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2 border-t border-border-light dark:border-white/10">
+              <input
+                type="text"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder={en ? 'New category name' : '新增分类名称'}
+                className="flex-1 rounded-xl border border-border-light dark:border-white/15 bg-transparent px-3 py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void handleAddCategory()}
+                className="rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary/90 cursor-pointer"
+              >
+                {en ? '+ Add' : '+ 新增分类'}
+              </button>
+            </div>
+          </div>
+        </CollapsibleSection>
+
+        {/* Collapsible Category Breakdown */}
+        {summary && summary.by_category.length > 0 && (
+          <CollapsibleSection
+            title={en ? 'Expense Breakdown' : '支出分类占比'}
+            subtitle={en ? `${summary.by_category.length} categories` : `共 ${summary.by_category.length} 个消费类目`}
+            badge={`Top: ${summary.by_category[0].category_name} ${summary.by_category[0].percentage}%`}
+            icon="pie_chart"
+            defaultOpen={false}
+          >
+            <div className="space-y-3">
+              {summary.by_category.map((item) => (
+                <div key={item.category_name} className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-gray-600 dark:text-gray-300">
+                    <span className="font-medium">
+                      {item.category_name}（{item.tx_count} {en ? 'txs' : '笔'}）
+                    </span>
+                    <span>
+                      ¥{formatCents(item.total_cents)} · {item.percentage}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all"
+                      style={{
+                        width: `${Math.min(item.percentage, 100)}%`,
+                        backgroundColor: item.category_color || undefined,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CollapsibleSection>
+        )}
+
+        {/* Transactions List */}
+        <div className="rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark overflow-hidden shadow-sm">
+          <div className="px-4 py-3.5 border-b border-border-light dark:border-border-dark flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+              {en ? 'Transactions' : '账单明细'}
+            </h2>
+            <span className="text-xs text-gray-400">
+              {transactions.length} {en ? 'items' : '条记录'}
+            </span>
+          </div>
+
+          {isLoading ? (
+            <div className="p-8 text-center text-sm text-gray-500">
+              {en ? 'Loading...' : '加载中...'}
+            </div>
+          ) : transactions.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <span className="material-symbols-outlined text-[40px] text-gray-300 dark:text-gray-600">
+                receipt_long
+              </span>
+              <p className="text-sm text-gray-500">
+                {en ? 'No transactions this month.' : '本月暂无账单，点击上方「记一笔」开始记录。'}
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border-light dark:divide-border-dark">
+              {transactions.map((tx) => (
+                <li
+                  key={tx.id}
+                  className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/60 dark:hover:bg-white/[0.02] transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white text-xs font-bold"
+                      style={{ backgroundColor: tx.category_color || '#8B7BFF' }}
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {tx.category_icon || (tx.tx_type === 'income' ? 'trending_up' : 'payments')}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                          {tx.merchant || tx.category_name || (en ? 'Uncategorized' : '未分类')}
+                        </span>
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 shrink-0">
+                          {tx.category_name || (en ? 'Uncategorized' : '未分类')}
+                        </span>
+                      </div>
+                      <div className="text-xs text-gray-400 mt-0.5 truncate">
+                        {tx.account_name} · {tx.occurred_at.slice(0, 16).replace('T', ' ')}
+                        {tx.note ? ` · ${tx.note}` : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span
+                      className={`text-sm font-semibold ${
+                        tx.tx_type === 'income' ? 'text-emerald-500' : 'text-rose-500'
+                      }`}
+                    >
+                      {tx.tx_type === 'income' ? '+' : '-'}¥{formatCents(tx.amount_cents)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(tx.id)}
+                      aria-label={en ? 'Delete transaction' : '删除账单'}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-900/20 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Ledger;

@@ -139,7 +139,7 @@ const OnboardingGuide = () => {
                 type="text"
                 value={cfg.model}
                 onChange={(e) => setCfg({ ...cfg, model: e.target.value })}
-                placeholder="例如 deepseek-chat / gpt-4o-mini"
+                placeholder="例如 deepseek-flash / gpt-6.1-sol / gemini-3.8-flash"
                 className="w-full rounded-xl border border-border-light dark:border-white/15 bg-gray-50 dark:bg-[#241E4E] px-3 py-2 text-sm text-gray-900 dark:text-white"
               />
             </div>

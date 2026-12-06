@@ -250,7 +250,7 @@ const DEFAULT_CONFIG: AIConfig = {
   provider: 'openai',
   apiKey: '',
   baseUrl: 'https://api.deepseek.com/v1',
-  model: '',
+  model: 'deepseek-flash',
   personaId: 'gentle',
   customPersonaPrompt: '',
   writePolicy: 'confirm',

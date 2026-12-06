@@ -98,7 +98,7 @@ func Load() (*Config, error) {
 		LLMProvider:      getEnv("LLM_PROVIDER", "openai"),
 		LLMAPIKey:        os.Getenv("LLM_API_KEY"),
 		LLMBaseURL:       getEnv("LLM_BASE_URL", "https://api.openai.com/v1"),
-		LLMModel:         getEnv("LLM_MODEL", "gpt-4o-mini"),
+		LLMModel:         getEnv("LLM_MODEL", "deepseek-flash"),
 	}
 
 	if err := cfg.Validate(); err != nil {

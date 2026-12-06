@@ -72,7 +72,7 @@ func (a *EinoAdvisor) resolveChatModel(ctx context.Context, override *dto.ModelC
 	switch provider {
 	case "anthropic":
 		if modelName == "" {
-			modelName = "claude-3-5-sonnet-latest"
+			modelName = "claude-sonnet-5.5"
 		}
 		cfg := &claude.Config{
 			APIKey:    apiKey,
@@ -83,9 +83,9 @@ func (a *EinoAdvisor) resolveChatModel(ctx context.Context, override *dto.ModelC
 			cfg.BaseURL = &baseURL
 		}
 		return claude.NewChatModel(ctx, cfg)
-	default: // "openai" or OpenAI-compatible (DeepSeek, Qwen, Moonshot, Ollama)
+	default: // "openai" or OpenAI-compatible (DeepSeek, Qwen, Moonshot, Gemini, GLM)
 		if modelName == "" {
-			modelName = "gpt-4o-mini"
+			modelName = "deepseek-flash"
 		}
 		return openai.NewChatModel(ctx, &openai.ChatModelConfig{
 			APIKey:  apiKey,

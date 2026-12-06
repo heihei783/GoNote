@@ -295,7 +295,7 @@ const Settings = () => {
                                             setAiCfg({ ...aiCfg, model: e.target.value });
                                             setTestResult(null);
                                         }}
-                                        placeholder={en ? 'Enter or fetch model name' : '输入或点击右侧获取模型'}
+                                        placeholder={en ? 'e.g. deepseek-flash' : '输入或获取模型（如 deepseek-flash）'}
                                         className="min-w-0 flex-1 rounded-xl border border-border-light dark:border-border-dark bg-gray-50 dark:bg-[#24253a] px-3 py-2.5 text-sm text-gray-900 dark:text-white"
                                     />
                                     <button

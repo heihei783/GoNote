@@ -11,6 +11,35 @@ import { isSpreadsheetFilename, parseImportedBillsAsync } from '../lib/import';
 import { useI18n } from '../i18n/I18nContext';
 import CollapsibleSection from './CollapsibleSection';
 import { SelectMenu } from './ui/SelectMenu';
+import { CategoryPieChart, type PieSlice } from './ui/CategoryPieChart';
+
+const PIE_PALETTE = [
+  '#8B7BFF',
+  '#FB7185',
+  '#38BDF8',
+  '#FBBF24',
+  '#34D399',
+  '#A78BFA',
+  '#F472B6',
+  '#60A5FA',
+];
+
+function buildPieSlices(
+  items: Array<{ category_name?: string | null; amount_cents: number }>,
+): PieSlice[] {
+  const map = new Map<string, number>();
+  for (const item of items) {
+    const name = item.category_name?.trim() || '未分类';
+    map.set(name, (map.get(name) ?? 0) + item.amount_cents);
+  }
+  return Array.from(map.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, cents], idx) => ({
+      name,
+      cents,
+      color: PIE_PALETTE[idx % PIE_PALETTE.length],
+    }));
+}
 import type {
   LedgerAccount,
   LedgerCategory,
@@ -70,6 +99,15 @@ const Ledger = () => {
 
   const importInputRef = useRef<HTMLInputElement>(null);
   const monthOptions = useMemo(() => buildMonthOptions(en), [en]);
+
+  const expenseSlices = useMemo(
+    () => buildPieSlices(transactions.filter((t) => t.tx_type === 'expense')),
+    [transactions],
+  );
+  const incomeSlices = useMemo(
+    () => buildPieSlices(transactions.filter((t) => t.tx_type === 'income')),
+    [transactions],
+  );
 
   const loadLedger = useCallback(async () => {
     setIsLoading(true);
@@ -496,6 +534,31 @@ const Ledger = () => {
                 );
               })}
             </div>
+          </div>
+        </CollapsibleSection>
+
+        {/* Collapsible Category Pie Charts (Expense Destination & Income Source) */}
+        <CollapsibleSection
+          title={en ? 'Category Breakdown (Pie)' : '收支分类扇形图'}
+          subtitle={en ? 'Where expenses go and where income comes from' : '直观展示本月支出分类去处与收入分类来源'}
+          icon="pie_chart"
+          defaultOpen={true}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <CategoryPieChart
+              title={en ? 'Expense Destinations' : '支出分类去处'}
+              emptyText={en ? 'No expenses this month' : '本月暂无支出记录'}
+              totalLabel={en ? 'Total' : '共支出'}
+              slices={expenseSlices}
+              formatCents={formatCents}
+            />
+            <CategoryPieChart
+              title={en ? 'Income Sources' : '收入分类来源'}
+              emptyText={en ? 'No income this month' : '本月暂无收入记录'}
+              totalLabel={en ? 'Total' : '共收入'}
+              slices={incomeSlices}
+              formatCents={formatCents}
+            />
           </div>
         </CollapsibleSection>
 

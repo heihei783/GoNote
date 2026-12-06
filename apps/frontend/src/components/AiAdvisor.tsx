@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type FormEvent } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -10,9 +10,10 @@ import {
 import { localLedgerService } from '../services/local/ledgerService';
 import { localAIMemoryService } from '../services/local/aiMemoryService';
 import { noteService } from '../services/noteService';
-import { runDirectAIChat } from '../lib/aiChatClient';
+import { runDirectAIChat, type VisualWidgetProposal } from '../lib/aiChatClient';
 import { htmlToPreview } from '../lib/preview';
 import { SelectMenu } from './ui/SelectMenu';
+import { LiveOrb } from './ui/live-orb';
 import type { TransactionType } from '../types';
 
 export interface PendingAction {
@@ -27,12 +28,72 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  images?: string[];
   actions?: PendingAction[];
+  visuals?: VisualWidgetProposal[];
   failedPrompt?: string;
-  thinkingSteps?: string[];
-  thinkingText?: string;
-  isThinking?: boolean;
-  thinkingOpen?: boolean;
+  failedImages?: string[];
+}
+
+interface LiveThinkingState {
+  visible: boolean;
+  active: boolean;
+  targetId: string;
+  steps: string[];
+  text: string;
+}
+
+function buildVisualSrcDoc(html: string): string {
+  const trimmed = html.trim();
+  if (/<!doctype|<html/i.test(trimmed)) return trimmed;
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1e293b;
+    background: transparent;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { color: #f1f5f9; }
+  }
+</style>
+</head>
+<body>${trimmed}</body>
+</html>`;
+}
+async function compressImageToDataUrl(file: File, maxDim = 1280): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('解析图片失败'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(typeof reader.result === 'string' ? reader.result : '');
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = typeof reader.result === 'string' ? reader.result : '';
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 const WELCOME_MSG: ChatMessage = {
@@ -117,9 +178,19 @@ const AiAdvisor = () => {
   const [personaId, setPersonaId] = useState(() => readAIConfig().personaId);
   const [showPrompts, setShowPrompts] = useState(true);
   const [input, setInput] = useState('');
+  const [pendingImages, setPendingImages] = useState<string[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [liveThinking, setLiveThinking] = useState<LiveThinkingState>({
+    visible: false,
+    active: false,
+    targetId: '',
+    steps: [],
+    text: '',
+  });
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const thinkingScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,6 +213,26 @@ const AiAdvisor = () => {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  useEffect(() => {
+    if (thinkingScrollRef.current) {
+      thinkingScrollRef.current.scrollTop = thinkingScrollRef.current.scrollHeight;
+    }
+  }, [liveThinking.steps, liveThinking.text]);
+
+  const handleImageSelect = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      if (dataUrl) {
+        setPendingImages((prev) => [...prev.slice(-2), dataUrl]);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '图片处理失败');
+    }
+  };
 
   const handlePersonaSwitch = (nextId: string) => {
     setPersonaId(nextId);
@@ -203,9 +294,17 @@ const AiAdvisor = () => {
     assistantId: string,
     trimmed: string,
     historyPayload: Array<{ role: 'user' | 'assistant'; content: string }>,
+    images?: string[],
   ) => {
     const cfg = readAIConfig();
     setIsStreaming(true);
+    setLiveThinking({
+      visible: true,
+      active: true,
+      targetId: assistantId,
+      steps: ['正在准备上下文与工具...'],
+      text: '',
+    });
 
     try {
       const month = new Date().toISOString().slice(0, 7);
@@ -225,6 +324,8 @@ const AiAdvisor = () => {
         personaPrompt: resolvePersonaPrompt(cfg),
         longTermMemories: memories.map((m) => m.content),
         writePolicy: cfg.writePolicy,
+        disabledTools: cfg.disabledTools,
+        images,
         transactions: transactions.map((tx) => ({
           id: tx.id,
           account_name: tx.account_name ?? '',
@@ -243,29 +344,33 @@ const AiAdvisor = () => {
           updated_at: n.updated_at,
         })),
         onProgress: (ev) => {
-          setMessages((prev) =>
-            prev.map((m) => {
-              if (m.id !== assistantId) return m;
-              if (ev.type === 'thinking') {
-                return {
-                  ...m,
-                  thinkingText: m.thinkingText ? `${m.thinkingText}\n\n${ev.text}` : ev.text,
-                };
-              }
+          setLiveThinking((prev) => {
+            if (ev.type === 'thinking') {
               return {
-                ...m,
-                thinkingSteps: [...(m.thinkingSteps ?? []), ev.text],
+                ...prev,
+                text: prev.text ? `${prev.text}\n${ev.text}` : ev.text,
               };
-            }),
-          );
+            }
+            return {
+              ...prev,
+              steps: [...prev.steps, ev.text],
+            };
+          });
         },
       });
 
       const fullReply = directRes.reply;
+      setLiveThinking((prev) => ({ ...prev, active: false }));
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
-            ? { ...m, content: fullReply, isThinking: false, failedPrompt: undefined }
+            ? {
+                ...m,
+                content: fullReply,
+                visuals: directRes.visuals.length > 0 ? directRes.visuals : undefined,
+                failedPrompt: undefined,
+                failedImages: undefined,
+              }
             : m,
         ),
       );
@@ -301,13 +406,18 @@ const AiAdvisor = () => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : '请求失败';
       toast.error(`AI 请求失败: ${msg}`);
+      setLiveThinking((prev) => ({
+        ...prev,
+        active: false,
+        steps: [...prev.steps, `请求异常：${msg}`],
+      }));
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
             ? {
                 ...m,
-                isThinking: false,
                 failedPrompt: trimmed,
+                failedImages: images,
                 content: `暂无法连接 AI 服务（${msg}）。请检查设置或点击下方按钮重试。`,
               }
             : m,
@@ -318,11 +428,20 @@ const AiAdvisor = () => {
     }
   };
 
-  const sendPrompt = async (promptText: string) => {
-    const trimmed = promptText.trim();
-    if (!trimmed || isStreaming) return;
+  const sendPrompt = async (promptText: string, customImages?: string[]) => {
+    if (isStreaming) return;
+    const imgs = customImages ?? pendingImages;
+    const trimmed =
+      promptText.trim() ||
+      (imgs.length > 0 ? '请识别这张账单/小票图片中的金额、商户、分类和支付方式，并帮我记账。' : '');
+    if (!trimmed) return;
 
-    const userMsg: ChatMessage = { id: `${Date.now()}-u`, role: 'user', content: trimmed };
+    const userMsg: ChatMessage = {
+      id: `${Date.now()}-u`,
+      role: 'user',
+      content: trimmed,
+      images: imgs.length > 0 ? imgs : undefined,
+    };
     const assistantId = `${Date.now()}-a`;
 
     const historyPayload = messages
@@ -330,28 +449,21 @@ const AiAdvisor = () => {
       .slice(-10)
       .map((m) => ({ role: m.role, content: m.content }));
 
-    setMessages((prev) => [
-      ...prev,
-      userMsg,
-      {
-        id: assistantId,
-        role: 'assistant',
-        content: '',
-        thinkingSteps: [],
-        thinkingText: '',
-        isThinking: true,
-        thinkingOpen: true,
-      },
-    ]);
+    setMessages((prev) => [...prev, userMsg, { id: assistantId, role: 'assistant', content: '' }]);
     setInput('');
+    setPendingImages([]);
     if (inputRef.current) inputRef.current.value = '';
     setShowPrompts(false);
 
     void localAIMemoryService.appendMessage('user', trimmed).catch(() => undefined);
-    await executeChatForAssistant(assistantId, trimmed, historyPayload);
+    await executeChatForAssistant(assistantId, trimmed, historyPayload, imgs);
   };
 
-  const handleRetryMessage = async (assistantId: string, promptText: string) => {
+  const handleRetryMessage = async (
+    assistantId: string,
+    promptText: string,
+    images?: string[],
+  ) => {
     if (isStreaming) return;
     const targetIdx = messages.findIndex((m) => m.id === assistantId);
     const priorMessages = targetIdx > 0 ? messages.slice(0, targetIdx) : messages;
@@ -363,25 +475,11 @@ const AiAdvisor = () => {
     setMessages((prev) =>
       prev.map((m) =>
         m.id === assistantId
-          ? {
-              ...m,
-              content: '',
-              failedPrompt: undefined,
-              thinkingSteps: [],
-              thinkingText: '',
-              isThinking: true,
-              thinkingOpen: true,
-            }
+          ? { ...m, content: '', failedPrompt: undefined, failedImages: undefined }
           : m,
       ),
     );
-    await executeChatForAssistant(assistantId, promptText, historyPayload);
-  };
-
-  const toggleThinking = (msgId: string) => {
-    setMessages((prev) =>
-      prev.map((m) => (m.id === msgId ? { ...m, thinkingOpen: !m.thinkingOpen } : m)),
-    );
+    await executeChatForAssistant(assistantId, promptText, historyPayload, images);
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -395,8 +493,14 @@ const AiAdvisor = () => {
       {/* Compact Header */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <span className="material-symbols-outlined text-[18px]">smart_toy</span>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center">
+            <LiveOrb
+              variant="webgl"
+              colors={['#9B7BFF', '#67E8F9', '#FCD34D']}
+              size={30}
+              interactive={false}
+              blink={true}
+            />
           </div>
           <SelectMenu
             ariaLabel="选择 AI 角色风格"
@@ -461,6 +565,51 @@ const AiAdvisor = () => {
       <div className="flex-1 overflow-y-auto rounded-2xl border border-border-light dark:border-border-dark bg-card-light/90 dark:bg-card-dark/90 p-4 space-y-4">
         {messages.map((m) => (
           <div key={m.id} className="space-y-2">
+            {m.role === 'assistant' && liveThinking.visible && liveThinking.targetId === m.id && (
+              <div className="max-w-[88%] rounded-2xl border border-primary/30 bg-card-light/95 dark:bg-[#19143B]/95 px-3.5 py-2 shadow-sm">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5 font-semibold text-primary min-w-0 truncate">
+                    <LiveOrb
+                      variant="webgl"
+                      colors={['#9B7BFF', '#67E8F9', '#FCD34D']}
+                      size={16}
+                      interactive={false}
+                      blink={liveThinking.active}
+                    />
+                    <span className="truncate">
+                      {liveThinking.active
+                        ? `思考中 · ${liveThinking.steps[liveThinking.steps.length - 1] ?? '处理中...'}`
+                        : `思考完成（${liveThinking.steps.length} 步）`}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLiveThinking((prev) => ({ ...prev, visible: false }))}
+                    className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer shrink-0"
+                    title="关闭思考窗口"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">close</span>
+                  </button>
+                </div>
+                <div
+                  ref={thinkingScrollRef}
+                  className="mt-1.5 max-h-20 overflow-y-auto space-y-1 border-t border-primary/10 pt-1.5 text-[11px] text-gray-600 dark:text-gray-300"
+                >
+                  {liveThinking.steps.map((s, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5 truncate">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
+                      <span className="truncate">{s}</span>
+                    </div>
+                  ))}
+                  {liveThinking.text && (
+                    <div className="whitespace-pre-wrap rounded-lg bg-black/5 dark:bg-black/30 px-2 py-1 text-[11px] text-gray-600 dark:text-gray-300">
+                      {liveThinking.text}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
@@ -469,51 +618,21 @@ const AiAdvisor = () => {
                     : 'bg-gray-100 dark:bg-[#241E4E] text-gray-800 dark:text-gray-100 rounded-bl-sm'
                 }`}
               >
-                {m.role === 'assistant' &&
-                  (m.isThinking || (m.thinkingSteps && m.thinkingSteps.length > 0) || m.thinkingText) && (
-                    <div className="mb-2.5 rounded-xl border border-primary/25 bg-white/70 dark:bg-[#171236]/80 px-3 py-2 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => toggleThinking(m.id)}
-                        className="flex w-full items-center justify-between gap-2 text-left font-semibold text-primary cursor-pointer"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <span
-                            className={`material-symbols-outlined text-[15px] ${
-                              m.isThinking ? 'animate-spin' : ''
-                            }`}
-                          >
-                            {m.isThinking ? 'progress_activity' : 'psychology'}
-                          </span>
-                          {m.isThinking
-                            ? '模型思考中...'
-                            : `模型思考过程（${m.thinkingSteps?.length ?? 0} 步）`}
-                        </span>
-                        <span className="material-symbols-outlined text-[16px]">
-                          {m.thinkingOpen ? 'expand_less' : 'expand_more'}
-                        </span>
-                      </button>
-
-                      {m.thinkingOpen && (
-                        <div className="mt-2 space-y-1.5 border-t border-primary/15 pt-2 text-[11px] text-gray-600 dark:text-gray-300">
-                          {m.thinkingSteps?.map((step, idx) => (
-                            <div key={idx} className="flex items-start gap-1.5">
-                              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
-                              <span>{step}</span>
-                            </div>
-                          ))}
-                          {m.thinkingText && (
-                            <pre className="mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-black/5 dark:bg-black/30 p-2 font-sans text-[11px] text-gray-600 dark:text-gray-300">
-                              {m.thinkingText}
-                            </pre>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                {m.images && m.images.length > 0 && (
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {m.images.map((src, idx) => (
+                      <img
+                        key={idx}
+                        src={src}
+                        alt="已上传图片"
+                        className="h-24 w-24 rounded-xl object-cover border border-white/20"
+                      />
+                    ))}
+                  </div>
+                )}
 
                 <div className="whitespace-pre-wrap">
-                  {m.content || (m.isThinking ? '正在思考并准备回复...' : '')}
+                  {m.content || (isStreaming ? '正在生成回复...' : '')}
                 </div>
 
                 {m.failedPrompt && (
@@ -521,7 +640,7 @@ const AiAdvisor = () => {
                     <button
                       type="button"
                       disabled={isStreaming}
-                      onClick={() => void handleRetryMessage(m.id, m.failedPrompt!)}
+                      onClick={() => void handleRetryMessage(m.id, m.failedPrompt!, m.failedImages)}
                       className="inline-flex items-center gap-1 rounded-xl bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/25 disabled:opacity-40 cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[15px]">refresh</span>
@@ -531,6 +650,31 @@ const AiAdvisor = () => {
                 )}
               </div>
             </div>
+
+            {m.visuals && m.visuals.length > 0 && (
+              <div className="space-y-2.5 pl-1">
+                {m.visuals.map((v) => (
+                  <div
+                    key={v.id}
+                    className="max-w-[96%] overflow-hidden rounded-2xl border border-primary/30 bg-white/95 dark:bg-[#19143B]/95 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between border-b border-primary/15 px-3.5 py-2 text-xs font-semibold text-primary">
+                      <span className="flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[15px]">web</span>
+                        {v.title}
+                      </span>
+                    </div>
+                    <iframe
+                      title={v.title}
+                      sandbox="allow-scripts"
+                      srcDoc={buildVisualSrcDoc(v.html)}
+                      style={{ height: `${v.height}px` }}
+                      className="w-full border-0 bg-transparent"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
             {m.actions && m.actions.length > 0 && (
               <div className="space-y-2 pl-1">
@@ -577,8 +721,46 @@ const AiAdvisor = () => {
         <div ref={bottomRef} />
       </div>
 
+      {/* Pending Image Preview Strip */}
+      {pendingImages.length > 0 && (
+        <div className="flex items-center gap-2 shrink-0 overflow-x-auto pb-1">
+          {pendingImages.map((src, idx) => (
+            <div key={idx} className="relative shrink-0">
+              <img
+                src={src}
+                alt="待发送图片"
+                className="h-14 w-14 rounded-xl object-cover border border-primary/40"
+              />
+              <button
+                type="button"
+                onClick={() => setPendingImages((prev) => prev.filter((_, i) => i !== idx))}
+                className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white text-[12px] shadow cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Input Bar */}
       <form onSubmit={handleSubmit} className="flex gap-2 shrink-0">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => void handleImageSelect(e)}
+        />
+        <button
+          type="button"
+          disabled={isStreaming}
+          onClick={() => fileInputRef.current?.click()}
+          title="上传账单 / 小票图片自动记账"
+          className="flex items-center justify-center rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark px-3.5 py-3 text-gray-600 dark:text-gray-200 hover:border-primary hover:text-primary disabled:opacity-40 cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[20px]">add_photo_alternate</span>
+        </button>
         <input
           ref={inputRef}
           type="text"
@@ -586,9 +768,9 @@ const AiAdvisor = () => {
           onChange={(e) => setInput(e.target.value)}
           onInput={(e) => setInput(e.currentTarget.value)}
           onCompositionEnd={(e) => setInput(e.currentTarget.value)}
-          placeholder="输入你想问的问题，或让我帮你记一笔账 / 润色笔记..."
+          placeholder="输入问题，或上传小票/账单截图让我自动记账..."
           readOnly={isStreaming}
-          className="flex-1 rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark px-4 py-3 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
+          className="flex-1 min-w-0 rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark px-4 py-3 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
         />
         <button
           type="submit"

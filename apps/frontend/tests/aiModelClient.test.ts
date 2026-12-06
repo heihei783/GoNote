@@ -223,4 +223,102 @@ describe('runDirectAIChat', () => {
     };
     expect(bodyArg.tools.some((t) => t.name === 'create_transaction')).toBe(false);
   });
+
+  it('respects disabledTools and formats multimodal image payloads', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '已识别小票金额 42.00 元。' } }],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await runDirectAIChat({
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test',
+      model: 'gpt-4o-mini',
+      message: '识别小票记账',
+      history: [],
+      personaPrompt: '温柔',
+      longTermMemories: [],
+      writePolicy: 'confirm',
+      disabledTools: ['delete_transaction', 'search_notes'],
+      images: ['data:image/jpeg;base64,AAAA'],
+      transactions: [],
+      notes: [],
+    });
+
+    expect(res.reply).toContain('42.00');
+    const bodyArg = JSON.parse((fetchMock.mock.calls[0]?.[1] as { body: string }).body) as {
+      messages: Array<{ role: string; content: unknown }>;
+      tools: Array<{ function: { name: string } }>;
+    };
+    const userMsg = bodyArg.messages[bodyArg.messages.length - 1];
+    expect(Array.isArray(userMsg.content)).toBe(true);
+    expect(bodyArg.tools.some((t) => t.function.name === 'delete_transaction')).toBe(false);
+    expect(bodyArg.tools.some((t) => t.function.name === 'search_notes')).toBe(false);
+  });
+
+  it('collects render_visual_view widgets for sandboxed chat rendering', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: 'call_vis_1',
+                      function: {
+                        name: 'render_visual_view',
+                        arguments: JSON.stringify({
+                          title: '本月消费构成图',
+                          html: '<svg width="100" height="100"></svg>',
+                          height: 240,
+                        }),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: '已为你渲染消费构成图。' } }],
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await runDirectAIChat({
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-test',
+      model: 'gpt-4o-mini',
+      message: '画一个消费构成图',
+      history: [],
+      personaPrompt: '温柔',
+      longTermMemories: [],
+      writePolicy: 'readonly',
+      transactions: [],
+      notes: [],
+    });
+
+    expect(res.visuals).toHaveLength(1);
+    expect(res.visuals[0].title).toBe('本月消费构成图');
+    expect(res.visuals[0].height).toBe(240);
+    expect(res.visuals[0].html).toContain('<svg');
+  });
 });

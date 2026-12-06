@@ -156,7 +156,7 @@ const Dashboard = () => {
                                     <span className="material-symbols-outlined text-[18px]">push_pin</span>
                                     <span>{t('dashboard.pinnedSection')}</span>
                                 </div>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 lg:grid-cols-4">
                                     {filteredNotes(pinnedNotes).map(note => (
                                         <NoteCard
                                             key={note.id}
@@ -180,7 +180,7 @@ const Dashboard = () => {
                                     <span className="material-symbols-outlined text-[18px]">grid_view</span>
                                     <span>{t('dashboard.allNotesSection')}</span>
                                 </div>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 lg:grid-cols-4">
                                     {filteredNotes(regularNotes).map(note => (
                                         <NoteCard
                                             key={note.id}

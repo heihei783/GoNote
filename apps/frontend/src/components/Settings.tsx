@@ -7,6 +7,7 @@ import { SCHEMA_VERSION, type VaultStats } from '../data/vault';
 import type { AIMemoryRow } from '../data/aiMemory';
 import { localAIMemoryService } from '../services/local/aiMemoryService';
 import {
+    AGENT_TOOLS_CATALOG,
     AI_MODEL_PRESETS,
     AI_PERSONA_PRESETS,
     readAIConfig,
@@ -15,6 +16,7 @@ import {
     type AIProvider,
     type AIWritePolicy,
 } from '../lib/aiConfig';
+import { LiveOrb } from './ui/live-orb';
 import {
     fetchAvailableModels,
     testModelAvailability,
@@ -137,6 +139,17 @@ const Settings = () => {
         toast.success(en ? 'AI configuration saved' : 'AI 模型与角色配置已保存');
     };
 
+    const handleToggleTool = (toolId: string) => {
+        const current = aiCfg.disabledTools ?? [];
+        const isDisabled = current.includes(toolId);
+        const nextDisabled = isDisabled
+            ? current.filter((id) => id !== toolId)
+            : [...current, toolId];
+        const next: AIConfig = { ...aiCfg, disabledTools: nextDisabled };
+        setAiCfg(next);
+        writeAIConfig(next);
+    };
+
     const handleAddMemory = async () => {
         const trimmed = newMemory.trim();
         if (!trimmed) return;
@@ -194,7 +207,15 @@ const Settings = () => {
                     title={en ? 'AI Assistant Settings' : 'AI 助手配置'}
                     subtitle={en ? 'Model presets, protocol, API Key & persona style' : '模型预设、协议格式、API Key 与角色回答风格'}
                     badge={`${aiCfg.model || (en ? 'Unset' : '未配置')} · ${currentPersonaName}`}
-                    icon="smart_toy"
+                    iconSlot={
+                        <LiveOrb
+                            variant="webgl"
+                            colors={['#9B7BFF', '#67E8F9', '#FCD34D']}
+                            size={32}
+                            interactive={false}
+                            blink={true}
+                        />
+                    }
                     defaultOpen={true}
                 >
                     <div className="space-y-4">
@@ -462,6 +483,101 @@ const Settings = () => {
                     </div>
                 </CollapsibleSection>
 
+                {/* Collapsible: Agent Tools Catalog & Toggles */}
+                <CollapsibleSection
+                    title={en ? 'Agent Tools & Capabilities' : 'Agent 内置工具与开关'}
+                    subtitle={
+                        en
+                            ? 'See what the AI Agent can do and toggle individual tools'
+                            : '直观查看 Agent 可执行的操作，支持逐项开启或禁用'
+                    }
+                    badge={`${AGENT_TOOLS_CATALOG.length - (aiCfg.disabledTools?.length ?? 0)}/${AGENT_TOOLS_CATALOG.length}`}
+                    icon="build"
+                    defaultOpen={false}
+                >
+                    <div className="space-y-2.5">
+                        {aiCfg.writePolicy === 'readonly' && (
+                            <div className="rounded-xl border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-600/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                                {en
+                                    ? 'Read-only mode is active: all write tools are automatically disabled during chat.'
+                                    : '当前处于「完全限制（只读模式）」，对话时所有写入类工具都会自动禁用。'}
+                            </div>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {AGENT_TOOLS_CATALOG.map((tool) => {
+                                const disabledBySwitch = (aiCfg.disabledTools ?? []).includes(tool.id);
+                                const blockedByPolicy =
+                                    tool.category === 'write' && aiCfg.writePolicy === 'readonly';
+                                const enabled = !disabledBySwitch && !blockedByPolicy;
+                                return (
+                                    <div
+                                        key={tool.id}
+                                        className={`flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors ${
+                                            enabled
+                                                ? 'border-border-light dark:border-white/10 bg-gray-50/70 dark:bg-[#241E4E]/50'
+                                                : 'border-border-light/60 dark:border-white/5 bg-gray-100/50 dark:bg-black/20 opacity-65'
+                                        }`}
+                                    >
+                                        <div className="flex items-start gap-2.5 min-w-0">
+                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary mt-0.5">
+                                                <span className="material-symbols-outlined text-[18px]">
+                                                    {tool.icon}
+                                                </span>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
+                                                        {en ? tool.enName : tool.name}
+                                                    </span>
+                                                    <span
+                                                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                                                            tool.category === 'write'
+                                                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                                                : 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'
+                                                        }`}
+                                                    >
+                                                        {tool.category === 'write'
+                                                            ? en
+                                                                ? 'Write'
+                                                                : '写入'
+                                                            : en
+                                                              ? 'Read'
+                                                              : '查询'}
+                                                    </span>
+                                                </div>
+                                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
+                                                    {en ? tool.enDescription : tool.description}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={!disabledBySwitch}
+                                            disabled={blockedByPolicy}
+                                            onClick={() => handleToggleTool(tool.id)}
+                                            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:cursor-not-allowed mt-1 ${
+                                                !disabledBySwitch && !blockedByPolicy
+                                                    ? 'bg-primary'
+                                                    : 'bg-gray-300 dark:bg-white/20'
+                                            }`}
+                                        >
+                                            <span
+                                                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                                                    !disabledBySwitch && !blockedByPolicy
+                                                        ? 'translate-x-4.5'
+                                                        : 'translate-x-1'
+                                                }`}
+                                            />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </CollapsibleSection>
+
                 {/* Collapsible: Long-term AI Memory */}
                 <CollapsibleSection
                     title={en ? 'AI Long-Term Memory' : 'AI 长期记忆'}
@@ -508,6 +624,101 @@ const Settings = () => {
                                 ))}
                             </ul>
                         )}
+                    </div>
+                </CollapsibleSection>
+
+                {/* Collapsible: Agent Tools Catalog & Toggles */}
+                <CollapsibleSection
+                    title={en ? 'Agent Tools & Capabilities' : 'Agent 内置工具与开关'}
+                    subtitle={
+                        en
+                            ? 'See what the AI Agent can do and toggle individual tools'
+                            : '直观查看 Agent 可执行的操作，支持逐项开启或禁用'
+                    }
+                    badge={`${AGENT_TOOLS_CATALOG.length - (aiCfg.disabledTools?.length ?? 0)}/${AGENT_TOOLS_CATALOG.length}`}
+                    icon="build"
+                    defaultOpen={false}
+                >
+                    <div className="space-y-2.5">
+                        {aiCfg.writePolicy === 'readonly' && (
+                            <div className="rounded-xl border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-600/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                                {en
+                                    ? 'Read-only mode is active: all write tools are automatically disabled during chat.'
+                                    : '当前处于「完全限制（只读模式）」，对话时所有写入类工具都会自动禁用。'}
+                            </div>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {AGENT_TOOLS_CATALOG.map((tool) => {
+                                const disabledBySwitch = (aiCfg.disabledTools ?? []).includes(tool.id);
+                                const blockedByPolicy =
+                                    tool.category === 'write' && aiCfg.writePolicy === 'readonly';
+                                const enabled = !disabledBySwitch && !blockedByPolicy;
+                                return (
+                                    <div
+                                        key={tool.id}
+                                        className={`flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors ${
+                                            enabled
+                                                ? 'border-border-light dark:border-white/10 bg-gray-50/70 dark:bg-[#241E4E]/50'
+                                                : 'border-border-light/60 dark:border-white/5 bg-gray-100/50 dark:bg-black/20 opacity-65'
+                                        }`}
+                                    >
+                                        <div className="flex items-start gap-2.5 min-w-0">
+                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary mt-0.5">
+                                                <span className="material-symbols-outlined text-[18px]">
+                                                    {tool.icon}
+                                                </span>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">
+                                                        {en ? tool.enName : tool.name}
+                                                    </span>
+                                                    <span
+                                                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                                                            tool.category === 'write'
+                                                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                                                : 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'
+                                                        }`}
+                                                    >
+                                                        {tool.category === 'write'
+                                                            ? en
+                                                                ? 'Write'
+                                                                : '写入'
+                                                            : en
+                                                              ? 'Read'
+                                                              : '查询'}
+                                                    </span>
+                                                </div>
+                                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
+                                                    {en ? tool.enDescription : tool.description}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={!disabledBySwitch}
+                                            disabled={blockedByPolicy}
+                                            onClick={() => handleToggleTool(tool.id)}
+                                            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:cursor-not-allowed mt-1 ${
+                                                !disabledBySwitch && !blockedByPolicy
+                                                    ? 'bg-primary'
+                                                    : 'bg-gray-300 dark:bg-white/20'
+                                            }`}
+                                        >
+                                            <span
+                                                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                                                    !disabledBySwitch && !blockedByPolicy
+                                                        ? 'translate-x-4.5'
+                                                        : 'translate-x-1'
+                                                }`}
+                                            />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
                 </CollapsibleSection>
 

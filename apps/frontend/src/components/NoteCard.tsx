@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { noteService } from '../services/noteService';
 import { htmlToPreview } from '../lib/preview';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18nContext';
 import { useConfirmModal } from './ConfirmModal';
+import { cancelNoteReminder, getNoteReminder } from '../lib/reminders';
 
 interface NoteCardProps {
     id?: string;
@@ -68,67 +70,81 @@ const NoteCard = ({ id, title, content, date, tag, tagColor, isPinned, children,
 
         try {
             await noteService.delete(id);
-            showSuccess(t('note.deleted'));
+            await cancelNoteReminder(id);
+            toast.success(t('note.deleted'));
             onUpdate?.();
         } catch (error) {
             showError(errorText(error) || t('note.failedDelete'));
         }
     };
 
+    const reminder = id ? getNoteReminder(id) : undefined;
+    const reminderLabel = reminder
+        ? (() => {
+              const d = new Date(reminder.remindAt);
+              const pad = (n: number) => String(n).padStart(2, '0');
+              return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          })()
+        : '';
+
     const cardContent = (
-        <>
-            <ConfirmModal />
-            <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border-light bg-card-light p-5 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 dark:border-border-dark dark:bg-card-dark cursor-pointer">
-                {/* Action buttons - always visible on touch devices, hover-revealed on desktop */}
-                <div className={`absolute right-3 top-3 opacity-100 md:opacity-0 transition-opacity md:group-hover:opacity-100 flex gap-1`}>
-                    <button
-                        onClick={handleTogglePin}
-                        className={`rounded-full p-1 transition-colors cursor-pointer ${isPinned ? 'text-primary bg-primary/10 hover:bg-primary/20' : 'text-gray-400 hover:bg-gray-100 hover:text-primary dark:hover:bg-white/10'}`}
-                        title={isPinned ? t('note.unpin') : t('note.pin')}
-                    >
-                        <span className={`material-symbols-outlined text-[18px] ${isPinned ? 'fill-1' : ''}`}>push_pin</span>
-                    </button>
-                    <button
-                        onClick={handleDelete}
-                        className="rounded-full p-1 text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 cursor-pointer"
-                        title={t('common.delete')}
-                    >
-                        <span className="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
-                </div>
-
-                {/* Pinned indicator */}
-                {isPinned && (
-                    <div className="absolute left-0 top-0 w-1 h-full bg-primary rounded-l-xl"></div>
-                )}
-
-                <div className="mb-4">
-                    <h3 className={`mb-2 text-lg font-semibold text-gray-900 dark:text-white ${isPinned ? 'pr-16' : 'pr-8'}`}>{title}</h3>
-                    {children ? (
-                        children
-                    ) : (
-                        <p className="line-clamp-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-                            {content.startsWith('<') ? htmlToPreview(content, 180) : content}
-                        </p>
-                    )}
-                </div>
-                <div className="flex items-center justify-between border-t border-border-light pt-4 dark:border-border-dark">
-                    {tag ? (
-                        <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${getTagStyles(tagColor)}`}>{tag}</span>
-                    ) : (
-                        <span></span>
-                    )}
-                    <span className="text-xs text-gray-400">{date}</span>
-                </div>
+        <div className="group relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border-light bg-card-light p-3.5 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 dark:border-border-dark dark:bg-card-dark cursor-pointer">
+            {/* Action buttons - always visible on touch devices, hover-revealed on desktop */}
+            <div className="absolute right-2 top-2 opacity-100 md:opacity-0 transition-opacity md:group-hover:opacity-100 flex gap-0.5">
+                <button
+                    onClick={handleTogglePin}
+                    className={`rounded-full p-1 transition-colors cursor-pointer ${isPinned ? 'text-primary bg-primary/10 hover:bg-primary/20' : 'text-gray-400 hover:bg-gray-100 hover:text-primary dark:hover:bg-white/10'}`}
+                    title={isPinned ? t('note.unpin') : t('note.pin')}
+                >
+                    <span className={`material-symbols-outlined text-[15px] ${isPinned ? 'fill-1' : ''}`}>push_pin</span>
+                </button>
+                <button
+                    onClick={handleDelete}
+                    className="rounded-full p-1 text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 cursor-pointer"
+                    title={t('common.delete')}
+                >
+                    <span className="material-symbols-outlined text-[15px]">delete</span>
+                </button>
             </div>
-        </>
+
+            {/* Pinned indicator */}
+            {isPinned && (
+                <div className="absolute left-0 top-0 w-1 h-full bg-primary rounded-l-xl"></div>
+            )}
+
+            <div className="min-w-0">
+                <h3 className="mb-1 text-sm font-semibold text-gray-900 dark:text-white truncate pr-12">{title}</h3>
+                {children ? (
+                    children
+                ) : (
+                    <p className="line-clamp-2 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                        {content.startsWith('<') ? htmlToPreview(content, 120) : content}
+                    </p>
+                )}
+                {reminderLabel && (
+                    <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-300">
+                        <span className="material-symbols-outlined text-[12px]">alarm</span>
+                        <span>{reminderLabel}</span>
+                    </div>
+                )}
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-border-light pt-2 dark:border-border-dark">
+                {tag ? (
+                    <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset truncate max-w-[55%] ${getTagStyles(tagColor)}`}>{tag}</span>
+                ) : (
+                    <span></span>
+                )}
+                <span className="text-[10px] text-gray-400 shrink-0">{date}</span>
+            </div>
+        </div>
     );
 
-    if (id) {
-        return <Link to={`/notes/${id}`}>{cardContent}</Link>;
-    }
-
-    return cardContent;
+    return (
+        <>
+            <ConfirmModal />
+            {id ? <Link to={`/notes/${id}`}>{cardContent}</Link> : cardContent}
+        </>
+    );
 };
 
 export default NoteCard;

@@ -8,6 +8,13 @@ import { folderService } from '../services/folderService';
 import type { CreateNoteRequest, Tag, Folder } from '../types';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18nContext';
+import { scheduleNoteReminder } from '../lib/reminders';
+
+function defaultRemindLocalValue(): string {
+    const d = new Date(Date.now() + 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 const CreateNote = () => {
     const navigate = useNavigate();
@@ -21,6 +28,8 @@ const CreateNote = () => {
     const [tags, setTags] = useState<Tag[]>([]);
     const [folders, setFolders] = useState<Folder[]>([]);
     const [newTagName, setNewTagName] = useState('');
+    const [noteMode, setNoteMode] = useState<'note' | 'memo'>('note');
+    const [remindAt, setRemindAt] = useState(() => defaultRemindLocalValue());
     const [isLoading, setIsLoading] = useState(false);
 
     useEffect(() => {
@@ -57,8 +66,11 @@ const CreateNote = () => {
                 folder_id: selectedFolderId || undefined,
             };
 
-            await noteService.create(noteData);
-            showSuccess(t('create.created'));
+            const created = await noteService.create(noteData);
+            if (noteMode === 'memo' && remindAt) {
+                await scheduleNoteReminder(created.id, created.title, new Date(remindAt).toISOString());
+            }
+            showSuccess(noteMode === 'memo' ? '备忘录与提醒已设置' : t('create.created'));
             navigate('/dashboard');
         } catch (error) {
             showError(errorText(error) || t('note.failedSave'));
@@ -159,6 +171,42 @@ const CreateNote = () => {
                             >
                                 <span className={`material-symbols-outlined text-[24px] ${isPinned ? 'fill-1' : 'text-gray-400 group-hover:text-primary dark:text-gray-500'}`}>push_pin</span>
                             </button>
+                        </div>
+
+                        {/* Note vs Memo Reminder */}
+                        <div className="flex flex-wrap items-center gap-3">
+                            <div className="inline-flex rounded-xl bg-gray-100 dark:bg-gray-800 p-0.5 text-xs">
+                                <button
+                                    type="button"
+                                    onClick={() => setNoteMode('note')}
+                                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                                        noteMode === 'note'
+                                            ? 'bg-primary text-white shadow-sm'
+                                            : 'text-gray-600 dark:text-gray-300'
+                                    }`}
+                                >
+                                    普通笔记
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setNoteMode('memo')}
+                                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                                        noteMode === 'memo'
+                                            ? 'bg-primary text-white shadow-sm'
+                                            : 'text-gray-600 dark:text-gray-300'
+                                    }`}
+                                >
+                                    ⏰ 备忘录提醒
+                                </button>
+                            </div>
+                            {noteMode === 'memo' && (
+                                <input
+                                    type="datetime-local"
+                                    value={remindAt}
+                                    onChange={(e) => setRemindAt(e.target.value)}
+                                    className="rounded-xl border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary"
+                                />
+                            )}
                         </div>
 
                         {/* Folder Selection */}

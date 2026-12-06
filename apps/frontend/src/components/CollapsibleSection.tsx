@@ -5,6 +5,7 @@ interface CollapsibleSectionProps {
   subtitle?: string;
   badge?: string;
   icon?: string;
+  iconSlot?: ReactNode;
   defaultOpen?: boolean;
   rightSlot?: ReactNode;
   children: ReactNode;
@@ -15,6 +16,7 @@ const CollapsibleSection = ({
   subtitle,
   badge,
   icon,
+  iconSlot,
   defaultOpen = false,
   rightSlot,
   children,
@@ -37,10 +39,14 @@ const CollapsibleSection = ({
         className="flex items-center justify-between gap-3 px-4 py-3.5 md:px-5 md:py-4 cursor-pointer select-none hover:bg-gray-50/70 dark:hover:bg-white/[0.03] transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
-          {icon && (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <span className="material-symbols-outlined text-[20px]">{icon}</span>
-            </div>
+          {iconSlot ? (
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center">{iconSlot}</div>
+          ) : (
+            icon && (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <span className="material-symbols-outlined text-[20px]">{icon}</span>
+              </div>
+            )
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-2">

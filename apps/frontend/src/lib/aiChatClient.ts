@@ -33,6 +33,13 @@ export interface ChatActionProposal {
   payload: Record<string, unknown>;
 }
 
+export interface VisualWidgetProposal {
+  id: string;
+  title: string;
+  html: string;
+  height: number;
+}
+
 export interface ChatProgressEvent {
   type: 'step' | 'thinking' | 'tool_call' | 'tool_result';
   text: string;
@@ -50,18 +57,22 @@ export interface DirectChatRequest {
   writePolicy: AIWritePolicy;
   transactions: BillTransactionContext[];
   notes: NoteContext[];
+  disabledTools?: string[];
+  images?: string[];
   onProgress?: (event: ChatProgressEvent) => void;
 }
 
 export interface DirectChatResponse {
   reply: string;
   actions: ChatActionProposal[];
+  visuals: VisualWidgetProposal[];
 }
 
 const BASE_ADVISOR_PROMPT = `你是本地开源记账与笔记应用 GoNote 的个人财务与生活洞察助手。
 工作准则：
 1. 当用户询问账单、消费、预算或近期笔记内容时，必须主动调用工具获取精确数据（切勿自己心算金额或编造不存在的账单/笔记）。
-2. 回答使用中文，金额以元为单位，建议具体可落地。`;
+2. 当用户希望用图表、看板或更直观的界面展示消费分析、收支对比或计划时，可调用 render_visual_view 工具传入自包含的 HTML/SVG/CSS 代码直接渲染在聊天界面中。
+3. 回答使用中文，金额以元为单位，建议具体可落地。`;
 
 function formatCents(cents: number): string {
   const sign = cents < 0 ? '-' : '';
@@ -313,6 +324,27 @@ const READ_TOOLS: ToolDef[] = [
       },
     },
   },
+  {
+    name: 'render_visual_view',
+    description:
+      'Render a self-contained HTML/SVG/CSS visual widget (such as pie/bar charts, spending dashboards, or summary cards) directly inside the chat UI.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Widget title shown in the card header' },
+        html: {
+          type: 'string',
+          description:
+            'Self-contained HTML/SVG/CSS (and optional inline script) snippet to render inside a sandboxed iframe',
+        },
+        height: {
+          type: 'number',
+          description: 'Optional height in px (default 280, min 160, max 520)',
+        },
+      },
+      required: ['title', 'html'],
+    },
+  },
 ];
 
 const WRITE_TOOLS: ToolDef[] = [
@@ -377,6 +409,7 @@ function executeTool(
   rawArgs: unknown,
   req: DirectChatRequest,
   actions: ChatActionProposal[],
+  visuals: VisualWidgetProposal[],
 ): unknown {
   const args = (rawArgs && typeof rawArgs === 'object' ? rawArgs : {}) as Record<string, unknown>;
   switch (name) {
@@ -403,6 +436,22 @@ function executeTool(
         note_id: typeof args.note_id === 'string' ? args.note_id : undefined,
         title: typeof args.title === 'string' ? args.title : undefined,
       });
+    case 'render_visual_view': {
+      const title = typeof args.title === 'string' && args.title.trim() ? args.title.trim() : '可视化图表';
+      const html = typeof args.html === 'string' ? args.html : '';
+      if (!html.trim()) {
+        return { rendered: false, error: 'html cannot be empty' };
+      }
+      const rawHeight = Number(args.height ?? 280);
+      const height = Number.isFinite(rawHeight) ? Math.min(Math.max(Math.round(rawHeight), 160), 520) : 280;
+      visuals.push({
+        id: `${Date.now()}-v-${visuals.length}`,
+        title,
+        html,
+        height,
+      });
+      return { rendered: true, title };
+    }
     case 'create_transaction': {
       if (req.writePolicy === 'readonly') return { queued: false, summary: '当前为只读模式' };
       const amountYuan = Number(args.amount_yuan ?? 0);
@@ -482,17 +531,46 @@ function executeTool(
   }
 }
 
+function buildOpenAIUserContent(message: string, images?: string[]): unknown {
+  if (!images || images.length === 0) return message;
+  return [
+    { type: 'text', text: message },
+    ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+  ];
+}
+
+function buildAnthropicUserContent(message: string, images?: string[]): unknown {
+  if (!images || images.length === 0) return message;
+  const blocks: Array<Record<string, unknown>> = [];
+  for (const dataUrl of images) {
+    const match = /^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/.exec(dataUrl);
+    if (match) {
+      blocks.push({
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: match[1],
+          data: match[2],
+        },
+      });
+    }
+  }
+  blocks.push({ type: 'text', text: message });
+  return blocks;
+}
+
 async function runOpenAIChat(
   req: DirectChatRequest,
   tools: ToolDef[],
   actions: ChatActionProposal[],
+  visuals: VisualWidgetProposal[],
 ): Promise<string> {
   const url = `${normalizeBaseUrl(req.baseUrl)}/chat/completions`;
   const headers = buildHeaders('openai', req.apiKey, true);
   const messages: Array<Record<string, unknown>> = [
     { role: 'system', content: buildSystemPrompt(req) },
     ...req.history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-    { role: 'user', content: req.message },
+    { role: 'user', content: buildOpenAIUserContent(req.message, req.images) },
   ];
 
   const openAITools = tools.map((t) => ({
@@ -572,7 +650,7 @@ async function runOpenAIChat(
       } catch {
         parsedArgs = {};
       }
-      const result = executeTool(fnName, parsedArgs, req, actions);
+      const result = executeTool(fnName, parsedArgs, req, actions, visuals);
       req.onProgress?.({ type: 'tool_result', text: `工具 ${fnName} 已返回结果` });
       messages.push({
         role: 'tool',
@@ -589,13 +667,14 @@ async function runAnthropicChat(
   req: DirectChatRequest,
   tools: ToolDef[],
   actions: ChatActionProposal[],
+  visuals: VisualWidgetProposal[],
 ): Promise<string> {
   const url = buildAnthropicUrl(req.baseUrl, 'messages');
   const headers = buildHeaders('anthropic', req.apiKey, true);
   const system = buildSystemPrompt(req);
   const messages: Array<Record<string, unknown>> = [
     ...req.history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-    { role: 'user', content: req.message },
+    { role: 'user', content: buildAnthropicUserContent(req.message, req.images) },
   ];
 
   const anthropicTools = tools.map((t) => ({
@@ -659,7 +738,7 @@ async function runAnthropicChat(
     for (const tu of toolUses) {
       const fnName = tu.name ?? '';
       req.onProgress?.({ type: 'tool_call', text: `调用工具：${fnName}` });
-      const result = executeTool(fnName, tu.input, req, actions);
+      const result = executeTool(fnName, tu.input, req, actions, visuals);
       req.onProgress?.({ type: 'tool_result', text: `工具 ${fnName} 已返回结果` });
       toolResults.push({
         type: 'tool_result',
@@ -687,13 +766,16 @@ export async function runDirectAIChat(req: DirectChatRequest): Promise<DirectCha
     throw new Error('请先在「设置」中填写或获取模型名称');
   }
 
-  const tools = req.writePolicy === 'readonly' ? READ_TOOLS : [...READ_TOOLS, ...WRITE_TOOLS];
+  const disabledSet = new Set(req.disabledTools ?? []);
+  const baseTools = req.writePolicy === 'readonly' ? READ_TOOLS : [...READ_TOOLS, ...WRITE_TOOLS];
+  const tools = baseTools.filter((t) => !disabledSet.has(t.name));
   const actions: ChatActionProposal[] = [];
+  const visuals: VisualWidgetProposal[] = [];
 
   const reply =
     req.provider === 'anthropic'
-      ? await runAnthropicChat(req, tools, actions)
-      : await runOpenAIChat(req, tools, actions);
+      ? await runAnthropicChat(req, tools, actions, visuals)
+      : await runOpenAIChat(req, tools, actions, visuals);
 
-  return { reply, actions };
+  return { reply, actions, visuals };
 }

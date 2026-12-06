@@ -5,6 +5,7 @@ import Header from './Header';
 import BottomNav from './BottomNav';
 import { LiveOrb } from './ui/live-orb';
 import { StarryBackdrop } from './ui/StarryBackdrop';
+import OnboardingGuide from './OnboardingGuide';
 
 const ORB_POS_KEY = 'gonote.orb.pos';
 const ORB_SIZE = 58;
@@ -122,6 +123,7 @@ const Layout = () => {
                 <Outlet />
             </main>
             <BottomNav />
+            <OnboardingGuide />
 
             {showOrb && (
                 <button

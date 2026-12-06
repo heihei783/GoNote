@@ -58,7 +58,7 @@ const Header = () => {
                     type="button"
                     aria-label={theme === 'dark' ? '切换为白天模式' : '切换为夜间模式'}
                     title={theme === 'dark' ? '切换为白天模式' : '切换为夜间模式'}
-                    onClick={toggleTheme}
+                    onClick={(e) => toggleTheme(e)}
                     className="flex h-9 w-9 items-center justify-center rounded-full text-amber-500 dark:text-amber-300 hover:bg-purple-100/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 >
                     <span className="material-symbols-outlined text-[20px]">

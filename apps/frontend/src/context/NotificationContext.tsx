@@ -1,4 +1,7 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import toast from 'react-hot-toast';
+import { Capacitor } from '@capacitor/core';
+import { popDueReminders } from '../lib/reminders';
 
 export interface Notification {
     id: string;
@@ -22,16 +25,37 @@ const NotificationContext = createContext<NotificationContextType | undefined>(u
 export function NotificationProvider({ children }: { children: ReactNode }) {
     const [notifications, setNotifications] = useState<Notification[]>([]);
 
-    const addNotification = (message: string, type: 'success' | 'error' | 'info') => {
+    const addNotification = useCallback((message: string, type: 'success' | 'error' | 'info') => {
         const newNotification: Notification = {
-            id: Date.now().toString(),
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             message,
             type,
             timestamp: new Date(),
             read: false,
         };
         setNotifications(prev => [newNotification, ...prev].slice(0, 50)); // Keep last 50
-    };
+    }, []);
+
+    useEffect(() => {
+        const checkDue = () => {
+            const due = popDueReminders();
+            for (const item of due) {
+                const msg = `⏰ 备忘录提醒：${item.title}`;
+                addNotification(msg, 'info');
+                toast(msg, { icon: '⏰', duration: 5000 });
+                if (!Capacitor.isNativePlatform() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                    try {
+                        new Notification('GoNote 备忘录提醒', { body: item.title });
+                    } catch {
+                        // ignore
+                    }
+                }
+            }
+        };
+        checkDue();
+        const timer = window.setInterval(checkDue, 10000);
+        return () => window.clearInterval(timer);
+    }, [addNotification]);
 
     const markAsRead = (id: string) => {
         setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));

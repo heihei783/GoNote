@@ -40,9 +40,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         const checkDue = () => {
             const due = popDueReminders();
             for (const item of due) {
-                const msg = `⏰ 备忘录提醒：${item.title}`;
+                const msg = `备忘录提醒：${item.title}`;
                 addNotification(msg, 'info');
-                toast(msg, { icon: '⏰', duration: 5000 });
+                toast(msg, { duration: 5000 });
                 if (!Capacitor.isNativePlatform() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                     try {
                         new Notification('GoNote 备忘录提醒', { body: item.title });

@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { noteService } from '../services/noteService';
@@ -12,6 +10,7 @@ import { useToast } from '../hooks/useToast';
 import { useConfirmModal } from './ConfirmModal';
 import { useI18n } from '../i18n/I18nContext';
 import { getNoteWeather } from '../lib/weather';
+import { htmlToPreview } from '../lib/preview';
 import { WeatherIcon } from './ui/WeatherIcon';
 
 const NoteDetail = () => {
@@ -52,7 +51,8 @@ const NoteDetail = () => {
             setTags(tagsData || []);
             setFolders(foldersData || []);
             setEditTitle(noteData.title);
-            setEditContent(noteData.content || '');
+            const rawContent = noteData.content || '';
+            setEditContent(rawContent.startsWith('<') ? htmlToPreview(rawContent, 10000) : rawContent);
             setEditTags(noteData.tags?.map(tag => tag.id) || []);
         } catch (error) {
             console.error('Failed to load note:', error);
@@ -158,17 +158,6 @@ const NoteDetail = () => {
                 ? prev.filter(item => item !== tagId)
                 : [...prev, tagId]
         );
-    };
-
-    const quillModules = {
-        toolbar: [
-            [{ 'header': [1, 2, 3, false] }],
-            ['bold', 'italic', 'underline', 'strike'],
-            [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-            ['blockquote', 'code-block'],
-            ['link'],
-            ['clean']
-        ],
     };
 
     if (isLoading) {
@@ -336,14 +325,13 @@ const NoteDetail = () => {
                     </div>
 
                     {/* Content */}
-                    <div className="min-h-[300px] md:min-h-[400px] p-4 md:p-8">
+                    <div className="min-h-[280px] md:min-h-[360px] p-4 md:p-6">
                         {isEditing ? (
-                            <ReactQuill
-                                theme="snow"
+                            <textarea
                                 value={editContent}
-                                onChange={setEditContent}
-                                modules={quillModules}
-                                className="h-[350px] [&_.ql-container]:font-sans [&_.ql-editor]:min-h-[300px]"
+                                onChange={(e) => setEditContent(e.target.value)}
+                                rows={14}
+                                className="w-full min-h-[280px] md:min-h-[360px] resize-y rounded-2xl border border-purple-200/60 dark:border-white/15 bg-white/60 dark:bg-[#171236]/60 p-4 text-sm leading-relaxed text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary/60"
                             />
                         ) : (
                             <div className="prose prose-gray dark:prose-invert max-w-none">

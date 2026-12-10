@@ -29,7 +29,7 @@
 
 ### 📝 笔记与备忘录提醒
 - **紧凑高密度排版**：双列/多列卡片网格，支持置顶、文件夹分组、自定义标签与全文搜索
-- **富文本与 Markdown**：使用 Quill 富文本编辑器创建、编辑与删除笔记，支持 Markdown 渲染
+- **轻量 Markdown 与纯文本**：支持纯文本与 Markdown 编写、实时渲染及历史内容兼容
 - **备忘录定时提醒**：新建笔记时可选择「普通笔记」或「⏰ 备忘录提醒」并设置提醒时间，到点自动触发手机通知栏提醒与应用右上角铃铛通知
 - **实时定位与天气记录**：支持在写笔记右上角自动附带当前天气与城市，顶部栏点击天气图标可查看定位天气与专属问候语
 
@@ -55,7 +55,7 @@
 |---|---|---|
 | 前端框架 | React 19 + TypeScript + Vite | 单页应用与原生壳 Web 层 |
 | 样式与动效 | TailwindCSS v4 | 响应式布局、日夜间主题与星空视觉 |
-| 富文本 / 表格解析 | ReactQuill + `xlsx` (SheetJS) | 笔记编辑与 `.xlsx/.xls` 账单解析 |
+| Markdown 解析 | `react-markdown` + `xlsx` (SheetJS) | Markdown 渲染与 `.xlsx/.xls` 账单解析 |
 | 原生移动壳 | Capacitor 8 | 打包 Android / iOS 应用，使用 `CapacitorHttp` 绕过跨域 |
 | 本地存储 | `@capacitor-community/sqlite` / `sql.js` | 真机原生 SQLite，浏览器端 `sql.js` + IndexedDB 持久化 |
 | 可选后端（`apps/backend`） | Go + Gin + CloudWeGo Eino | 可选服务端扩展模块（日常移动端与 Web 端无需启动） |

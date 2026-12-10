@@ -312,9 +312,9 @@ const Ledger = () => {
                 value={month}
                 onChange={setMonth}
                 options={monthOptions}
-                triggerClassName="bg-white/15 dark:bg-white/15 border-white/20 text-white"
+                triggerClassName="!bg-indigo-950/35 hover:!bg-indigo-950/50 !border-white/30 !text-white"
               />
-              <span className="text-[11px] text-white/75">
+              <span className="text-[11px] text-white/85">
                 {summary?.tx_count ?? 0} {en ? 'txs' : '笔'}
               </span>
             </div>
@@ -323,7 +323,7 @@ const Ledger = () => {
               <button
                 type="button"
                 onClick={() => importInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/12 hover:bg-white/22 px-2 py-1 text-[11px] font-medium text-white/90 border border-white/15 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-950/35 hover:bg-indigo-950/50 px-2.5 py-1 text-[11px] font-medium text-white border border-white/30 backdrop-blur-md transition-colors cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[13px]">upload_file</span>
                 <span>{en ? 'Import' : '导入'}</span>
@@ -337,7 +337,7 @@ const Ledger = () => {
                 placeholder={en ? 'Export' : '导出'}
                 disabled={transactions.length === 0}
                 onChange={handleExportSelect}
-                triggerClassName="bg-white/12 dark:bg-white/12 border-white/15 text-white/90 !px-2 !py-1 !text-[11px] !rounded-lg"
+                triggerClassName="!bg-indigo-950/35 hover:!bg-indigo-950/50 !border-white/30 !text-white !px-2.5 !py-1 !text-[11px] !rounded-lg"
                 options={[
                   { value: 'csv', label: en ? 'Export CSV (Excel)' : '导出 CSV (Excel)' },
                   { value: 'json', label: en ? 'Export JSON Backup' : '导出 JSON 备份' },
@@ -487,7 +487,7 @@ const Ledger = () => {
           icon="bar_chart"
           defaultOpen={true}
           rightSlot={
-            <div className="inline-flex rounded-xl bg-gray-100 dark:bg-white/10 p-0.5 text-xs">
+            <div className="inline-flex rounded-xl bg-purple-100/70 dark:bg-[#241E4E]/80 border border-purple-200/50 dark:border-white/10 p-0.5 text-xs">
               {([
                 { id: 'week', label: en ? 'Week' : '周' },
                 { id: 'month', label: en ? 'Month' : '月' },

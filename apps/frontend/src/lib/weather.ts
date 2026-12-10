@@ -201,14 +201,14 @@ export function getWeatherGreeting(kind: WeatherKind, temperatureC: number): str
         : '';
 
   const baseMap: Record<WeatherKind, string> = {
-    sunny: '阳光正好，微风不燥，适合记录今天的闪光小事 ✨',
-    moon: '夜色温柔，星星陪着你，忙完记得早点休息呀 🌙',
-    'partly-cloudy': '云朵软绵绵地飘着，愿你今天也有好心情 ☁️',
-    cloudy: '阴天也很适合泡一杯热茶，安静写点笔记吧 🍵',
-    rain: '外面在下雨，听着雨声记账整理，别忘了带伞哦 ☔',
-    snow: '下雪啦！注意脚下防滑，手脚都要暖暖的 ❄️',
-    thunder: '雷雨天待在室内最安全，安心整理今天的收获吧 ⚡',
-    fog: '今天有些雾蒙蒙的，出门请注意安全、慢慢走呀 🌫️',
+    sunny: '阳光正好，微风不燥，适合记录今天的闪光小事。',
+    moon: '夜色温柔，星星陪着你，忙完记得早点休息呀。',
+    'partly-cloudy': '云朵软绵绵地飘着，愿你今天也有好心情。',
+    cloudy: '阴天也很适合泡一杯热茶，安静写点笔记吧。',
+    rain: '外面在下雨，听着雨声记账整理，别忘了带伞哦。',
+    snow: '下雪啦！注意脚下防滑，手脚都要暖暖的。',
+    thunder: '雷雨天待在室内最安全，安心整理今天的收获吧。',
+    fog: '今天有些雾蒙蒙的，出门请注意安全、慢慢走呀。',
   };
 
   const base = baseMap[kind] ?? baseMap['partly-cloudy'];

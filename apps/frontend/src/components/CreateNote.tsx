@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
 import { noteService } from '../services/noteService';
 import { tagService } from '../services/tagService';
 import { folderService } from '../services/folderService';
@@ -16,6 +14,7 @@ import {
     type WeatherSnapshot,
 } from '../lib/weather';
 import { WeatherIcon } from './ui/WeatherIcon';
+import { SelectMenu } from './ui/SelectMenu';
 
 function defaultRemindLocalValue(): string {
     const d = new Date(Date.now() + 60 * 60 * 1000);
@@ -143,35 +142,16 @@ const CreateNote = () => {
         );
     };
 
-    const quillModules = {
-        toolbar: [
-            [{ 'header': [1, 2, 3, false] }],
-            ['bold', 'italic', 'underline', 'strike'],
-            [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-            [{ 'indent': '-1' }, { 'indent': '+1' }],
-            ['blockquote', 'code-block'],
-            ['link'],
-            [{ 'color': [] }, { 'background': [] }],
-            ['clean']
-        ],
-    };
-
-    const quillFormats = [
-        'header', 'bold', 'italic', 'underline', 'strike',
-        'list', 'bullet', 'indent', 'blockquote', 'code-block',
-        'link', 'color', 'background'
-    ];
-
     return (
-        <div className="flex-1 overflow-y-auto p-4 md:p-8">
-            <div className="mx-auto flex max-w-4xl flex-col gap-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <Link className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors" to="/dashboard">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-6">
+            <div className="mx-auto flex max-w-4xl flex-col gap-4">
+                <div className="flex items-center justify-between gap-2">
+                    <Link className="flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-white transition-colors" to="/dashboard">
                         <span className="material-symbols-outlined text-[20px]">arrow_back</span>
                         {t('note.backToNotes')}
                     </Link>
-                    <div className="flex items-center gap-3">
-                        <Link to="/dashboard" className="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 dark:bg-card-dark dark:border-border-dark dark:text-gray-300 dark:hover:bg-white/5 transition-all cursor-pointer">
+                    <div className="flex items-center gap-2">
+                        <Link to="/dashboard" className="px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-600 bg-white/80 border border-purple-200/70 rounded-xl hover:bg-white dark:bg-[#241E4E]/80 dark:border-white/15 dark:text-gray-200 dark:hover:bg-[#2d2560] transition-all cursor-pointer">
                             {t('common.cancel')}
                         </Link>
                         <button
@@ -247,28 +227,30 @@ const CreateNote = () => {
 
                         {/* Note vs Memo Reminder */}
                         <div className="flex flex-wrap items-center gap-3">
-                            <div className="inline-flex rounded-xl bg-gray-100 dark:bg-gray-800 p-0.5 text-xs">
+                            <div className="inline-flex rounded-xl bg-purple-100/70 dark:bg-white/10 p-0.5 text-xs">
                                 <button
                                     type="button"
                                     onClick={() => setNoteMode('note')}
-                                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                                    className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                                         noteMode === 'note'
                                             ? 'bg-primary text-white shadow-sm'
                                             : 'text-gray-600 dark:text-gray-300'
                                     }`}
                                 >
-                                    普通笔记
+                                    <span className="material-symbols-outlined text-[14px]">edit_note</span>
+                                    <span>普通笔记</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setNoteMode('memo')}
-                                    className={`rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                                    className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                                         noteMode === 'memo'
                                             ? 'bg-primary text-white shadow-sm'
                                             : 'text-gray-600 dark:text-gray-300'
                                     }`}
                                 >
-                                    ⏰ 备忘录提醒
+                                    <span className="material-symbols-outlined text-[14px]">alarm</span>
+                                    <span>备忘录提醒</span>
                                 </button>
                             </div>
                             {noteMode === 'memo' && (
@@ -276,31 +258,32 @@ const CreateNote = () => {
                                     type="datetime-local"
                                     value={remindAt}
                                     onChange={(e) => setRemindAt(e.target.value)}
-                                    className="rounded-xl border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary"
+                                    className="rounded-xl border border-primary/40 bg-primary/5 dark:bg-[#241E4E]/80 px-3 py-1.5 text-xs text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-primary"
                                 />
                             )}
                         </div>
 
                         {/* Folder Selection */}
                         <div className="flex items-center gap-2">
-                            <span className="material-symbols-outlined text-gray-400 text-[20px]">folder</span>
-                            <select
+                            <span className="material-symbols-outlined text-primary/70 text-[18px]">folder</span>
+                            <SelectMenu
+                                compact
+                                ariaLabel={t('note.noFolder')}
                                 value={selectedFolderId}
-                                onChange={(e) => setSelectedFolderId(e.target.value)}
-                                className="bg-transparent border-none p-0 text-sm text-gray-600 dark:text-gray-300 outline-none cursor-pointer"
-                            >
-                                <option value="">{t('note.noFolder')}</option>
-                                {folders.map(folder => (
-                                    <option key={folder.id} value={folder.id}>{folder.name}</option>
-                                ))}
-                            </select>
+                                onChange={setSelectedFolderId}
+                                options={[
+                                    { value: '', label: t('note.noFolder') },
+                                    ...folders.map((folder) => ({ value: folder.id, label: folder.name })),
+                                ]}
+                                className="min-w-[160px]"
+                            />
                         </div>
 
                         {/* Tags */}
-                        <div className="flex flex-col gap-3">
+                        <div className="flex flex-col gap-2.5">
                             <div className="flex items-center gap-2">
-                                <span className="material-symbols-outlined text-gray-400 text-[20px]">label</span>
-                                <span className="text-sm text-gray-500 dark:text-gray-400">{t('common.tags')}</span>
+                                <span className="material-symbols-outlined text-primary/70 text-[18px]">label</span>
+                                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('common.tags')}</span>
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {tags.map(tag => (
@@ -308,8 +291,8 @@ const CreateNote = () => {
                                         key={tag.id}
                                         onClick={() => toggleTag(tag.id)}
                                         className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${selectedTags.includes(tag.id)
-                                            ? 'bg-primary text-white'
-                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
+                                            ? 'bg-primary text-white shadow-xs'
+                                            : 'bg-purple-50/80 text-gray-600 border border-purple-200/60 hover:bg-purple-100/70 dark:bg-white/10 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/15'
                                             }`}
                                     >
                                         {tag.name}
@@ -317,7 +300,7 @@ const CreateNote = () => {
                                 ))}
                                 <div className="flex items-center gap-1">
                                     <input
-                                        className="bg-gray-100 dark:bg-gray-800 rounded-full px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 placeholder-gray-400 focus:ring-2 focus:ring-primary outline-none w-28"
+                                        className="bg-white/80 dark:bg-[#241E4E]/80 border border-purple-200/60 dark:border-white/15 rounded-full px-3 py-1.5 text-xs text-gray-700 dark:text-gray-200 placeholder-gray-400 focus:ring-2 focus:ring-primary outline-none w-28"
                                         placeholder={t('create.tagPlaceholder')}
                                         type="text"
                                         value={newTagName}
@@ -334,16 +317,14 @@ const CreateNote = () => {
                         </div>
                     </div>
 
-                    {/* Rich Text Editor */}
-                    <div className="p-4 md:p-8">
-                        <ReactQuill
-                            theme="snow"
+                    {/* Clean Markdown / Plain Text Editor */}
+                    <div className="p-4 md:p-6">
+                        <textarea
                             value={content}
-                            onChange={setContent}
-                            modules={quillModules}
-                            formats={quillFormats}
+                            onChange={(e) => setContent(e.target.value)}
                             placeholder={t('create.editorPlaceholder')}
-                            className="[&_.ql-container]:min-h-[300px] md:[&_.ql-container]:min-h-[400px] [&_.ql-container]:font-sans [&_.ql-editor]:min-h-[280px] md:[&_.ql-editor]:min-h-[380px] [&_.ql-toolbar]:border-gray-200 [&_.ql-container]:border-gray-200 dark:[&_.ql-toolbar]:border-border-dark dark:[&_.ql-container]:border-border-dark dark:[&_.ql-editor]:text-gray-300 [&_.ql-toolbar]:rounded-t-lg [&_.ql-container]:rounded-b-lg"
+                            rows={14}
+                            className="w-full min-h-[280px] md:min-h-[360px] resize-y rounded-2xl border border-purple-200/60 dark:border-white/15 bg-white/60 dark:bg-[#171236]/60 p-4 text-sm leading-relaxed text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/60"
                         />
                     </div>
                 </div>

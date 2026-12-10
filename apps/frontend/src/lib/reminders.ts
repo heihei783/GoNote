@@ -71,7 +71,7 @@ export async function scheduleNoteReminder(
           notifications: [
             {
               id: notifId,
-              title: '⏰ GoNote 备忘录提醒',
+              title: 'GoNote 备忘录提醒',
               body: title,
               schedule: { at: targetTime, allowWhileIdle: true },
               extra: { noteId },

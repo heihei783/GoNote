@@ -85,17 +85,19 @@ const OnboardingGuide = () => {
 
         {step === 0 && (
           <div className="space-y-3 text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-            <div className="rounded-2xl border border-border-light dark:border-white/10 bg-gray-50/70 dark:bg-[#241E4E]/60 p-3.5 space-y-2">
-              <p className="font-semibold text-gray-900 dark:text-white">
-                ✨ 本地优先 · 隐私安全
+            <div className="rounded-2xl border border-purple-200/60 dark:border-white/10 bg-purple-50/60 dark:bg-[#241E4E]/60 p-3.5 space-y-1.5">
+              <p className="flex items-center gap-1.5 font-semibold text-gray-900 dark:text-white">
+                <span className="material-symbols-outlined text-[17px] text-primary">verified_user</span>
+                <span>本地优先 · 隐私安全</span>
               </p>
               <p>
                 你的所有账单、分类、账户和私密笔记都保存在本机 SQLite 数据库中，无需注册登录即可离线使用。
               </p>
             </div>
-            <div className="rounded-2xl border border-border-light dark:border-white/10 bg-gray-50/70 dark:bg-[#241E4E]/60 p-3.5 space-y-2">
-              <p className="font-semibold text-gray-900 dark:text-white">
-                📥 支持一键导入导出
+            <div className="rounded-2xl border border-purple-200/60 dark:border-white/10 bg-purple-50/60 dark:bg-[#241E4E]/60 p-3.5 space-y-1.5">
+              <p className="flex items-center gap-1.5 font-semibold text-gray-900 dark:text-white">
+                <span className="material-symbols-outlined text-[17px] text-primary">upload_file</span>
+                <span>支持一键导入导出</span>
               </p>
               <p>
                 在记账页可直接导入微信/支付宝的 <code className="text-primary">.xlsx</code> /{' '}
@@ -148,17 +150,26 @@ const OnboardingGuide = () => {
 
         {step === 2 && (
           <div className="space-y-2.5 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
-            <div className="rounded-2xl border border-border-light dark:border-white/10 bg-gray-50/70 dark:bg-[#241E4E]/60 p-3">
-              <span className="font-semibold text-primary">🌟 星灵悬浮球：</span>
-              点击可随时进入 AI 助手，长按可自由拖动位置。
+            <div className="rounded-2xl border border-purple-200/60 dark:border-white/10 bg-purple-50/60 dark:bg-[#241E4E]/60 p-3 flex items-start gap-2">
+              <span className="material-symbols-outlined text-[18px] text-primary mt-0.5">auto_awesome</span>
+              <div>
+                <span className="font-semibold text-primary">星灵悬浮球：</span>
+                点击可随时进入 AI 助手，长按可自由拖动位置。
+              </div>
             </div>
-            <div className="rounded-2xl border border-border-light dark:border-white/10 bg-gray-50/70 dark:bg-[#241E4E]/60 p-3">
-              <span className="font-semibold text-primary">📷 识图自动记账：</span>
-              使用支持视觉的模型时，在聊天栏点击相册按钮上传小票或账单截图即可自动记账。
+            <div className="rounded-2xl border border-purple-200/60 dark:border-white/10 bg-purple-50/60 dark:bg-[#241E4E]/60 p-3 flex items-start gap-2">
+              <span className="material-symbols-outlined text-[18px] text-primary mt-0.5">photo_camera</span>
+              <div>
+                <span className="font-semibold text-primary">识图自动记账：</span>
+                使用支持视觉的模型时，在聊天栏点击相册按钮上传小票或账单截图即可自动记账。
+              </div>
             </div>
-            <div className="rounded-2xl border border-border-light dark:border-white/10 bg-gray-50/70 dark:bg-[#241E4E]/60 p-3">
-              <span className="font-semibold text-primary">🛠️ 工具开关与权限：</span>
-              可在「设置」中查看 Agent 支持的所有工具，并自定义开启或禁用。
+            <div className="rounded-2xl border border-purple-200/60 dark:border-white/10 bg-purple-50/60 dark:bg-[#241E4E]/60 p-3 flex items-start gap-2">
+              <span className="material-symbols-outlined text-[18px] text-primary mt-0.5">build</span>
+              <div>
+                <span className="font-semibold text-primary">工具开关与权限：</span>
+                可在「设置」中查看 Agent 支持的所有工具，并自定义开启或禁用。
+              </div>
             </div>
           </div>
         )}

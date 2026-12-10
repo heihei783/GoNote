@@ -263,7 +263,7 @@ const Settings = () => {
                                         value={aiCfg.apiKey}
                                         onChange={(e) => setAiCfg({ ...aiCfg, apiKey: e.target.value })}
                                         placeholder="sk-..."
-                                        className="w-full rounded-xl border border-border-light dark:border-border-dark bg-gray-50 dark:bg-[#24253a] px-3 py-2.5 pr-12 text-sm text-gray-900 dark:text-white"
+                                        className="w-full rounded-xl border border-purple-200/70 dark:border-white/15 bg-purple-50/50 dark:bg-[#241E4E]/85 px-3 py-2.5 pr-12 text-sm text-gray-900 dark:text-white"
                                     />
                                     <button
                                         type="button"
@@ -296,7 +296,7 @@ const Settings = () => {
                                             setTestResult(null);
                                         }}
                                         placeholder={en ? 'e.g. deepseek-flash' : '输入或获取模型（如 deepseek-flash）'}
-                                        className="min-w-0 flex-1 rounded-xl border border-border-light dark:border-border-dark bg-gray-50 dark:bg-[#24253a] px-3 py-2.5 text-sm text-gray-900 dark:text-white"
+                                        className="min-w-0 flex-1 rounded-xl border border-purple-200/70 dark:border-white/15 bg-purple-50/50 dark:bg-[#241E4E]/85 px-3 py-2.5 text-sm text-gray-900 dark:text-white"
                                     />
                                     <button
                                         type="button"
@@ -375,7 +375,7 @@ const Settings = () => {
                                     value={aiCfg.customPersonaPrompt}
                                     onChange={(e) => setAiCfg({ ...aiCfg, customPersonaPrompt: e.target.value })}
                                     placeholder="输入你希望 AI 扮演的角色与说话风格..."
-                                    className="w-full rounded-xl border border-border-light dark:border-border-dark bg-gray-50 dark:bg-[#24253a] px-3 py-2.5 text-sm text-gray-900 dark:text-white"
+                                    className="w-full rounded-xl border border-purple-200/70 dark:border-white/15 bg-purple-50/50 dark:bg-[#241E4E]/85 px-3 py-2.5 text-sm text-gray-900 dark:text-white"
                                 />
                             )}
                         </div>
@@ -438,7 +438,7 @@ const Settings = () => {
                                 type="button"
                                 onClick={() => void handleTestModel()}
                                 disabled={isTestingModel}
-                                className="rounded-xl border border-border-light dark:border-white/15 bg-gray-100 dark:bg-[#241E4E]/90 px-4 py-2 text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-[#2d2660] disabled:opacity-50 cursor-pointer"
+                                className="rounded-xl border border-purple-200/70 dark:border-white/15 bg-purple-50/80 dark:bg-[#241E4E]/90 px-4 py-2 text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-purple-100/80 dark:hover:bg-[#2d2660] disabled:opacity-50 cursor-pointer"
                             >
                                 {isTestingModel
                                     ? en

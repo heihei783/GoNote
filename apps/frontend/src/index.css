@@ -17,24 +17,24 @@
   --radius-xl: 0.75rem;
 }
 
-/* Starry Twilight Anime Meadow Background (Night & Day) */
+/* Cozy Starry Twilight Anime Meadow Background (Night & Day) */
 .anime-starry-bg {
-  background-color: #f3f0ff;
+  background-color: #fdf6fb;
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(125, 211, 252, 0.45), transparent 65%),
-    radial-gradient(ellipse 75% 45% at 85% 25%, rgba(253, 230, 138, 0.45), transparent 65%),
-    radial-gradient(ellipse 90% 45% at 20% 100%, rgba(196, 181, 253, 0.45), transparent 70%),
-    linear-gradient(180deg, #e0f2fe 0%, #f3e8ff 54%, #fef3c7 100%);
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(165, 216, 255, 0.45), transparent 65%),
+    radial-gradient(ellipse 75% 45% at 88% 22%, rgba(254, 215, 170, 0.48), transparent 65%),
+    radial-gradient(ellipse 85% 45% at 15% 88%, rgba(251, 207, 232, 0.42), transparent 70%),
+    linear-gradient(180deg, #eff6ff 0%, #fdf2f8 52%, #fefce8 100%);
   background-attachment: fixed;
 }
 
 .dark .anime-starry-bg {
-  background-color: #131029;
+  background-color: #161130;
   background-image:
     radial-gradient(ellipse 75% 45% at 55% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
-    radial-gradient(ellipse 80% 50% at 20% 25%, rgba(168, 85, 247, 0.28), transparent 70%),
-    radial-gradient(ellipse 90% 45% at 50% 100%, rgba(56, 189, 248, 0.24), transparent 70%),
-    linear-gradient(180deg, #161130 0%, #241948 48%, #162247 100%);
+    radial-gradient(ellipse 80% 50% at 18% 25%, rgba(217, 70, 239, 0.18), transparent 70%),
+    radial-gradient(ellipse 90% 45% at 50% 100%, rgba(56, 189, 248, 0.22), transparent 70%),
+    linear-gradient(180deg, #171234 0%, #261b4b 50%, #192246 100%);
   background-attachment: fixed;
 }
 

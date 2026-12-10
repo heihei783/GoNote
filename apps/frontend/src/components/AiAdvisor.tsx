@@ -11,6 +11,7 @@ import { localLedgerService } from '../services/local/ledgerService';
 import { localAIMemoryService } from '../services/local/aiMemoryService';
 import { noteService } from '../services/noteService';
 import { runDirectAIChat, type VisualWidgetProposal } from '../lib/aiChatClient';
+import { fetchCurrentWeather, formatWeatherSummary, readCachedWeather } from '../lib/weather';
 import { htmlToPreview } from '../lib/preview';
 import { SelectMenu } from './ui/SelectMenu';
 import { LiveOrb } from './ui/live-orb';
@@ -308,11 +309,28 @@ const AiAdvisor = () => {
 
     try {
       const month = new Date().toISOString().slice(0, 7);
-      const [transactions, notesRes, memories] = await Promise.all([
+      const cachedWeather = readCachedWeather();
+      const [transactions, notesRes, memories, weatherSnapshot] = await Promise.all([
         cfg.includeBills ? localLedgerService.listTransactions({ month, limit: 200 }) : Promise.resolve([]),
         cfg.includeNotes ? noteService.getAll({ page_size: 30 }) : Promise.resolve({ notes: [] }),
         localAIMemoryService.listMemories().catch(() => []),
+        cachedWeather
+          ? Promise.resolve(cachedWeather)
+          : Promise.race([
+              fetchCurrentWeather().catch(() => null),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+            ]),
       ]);
+
+      const currentTime = new Date().toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        weekday: 'long',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
 
       const directRes = await runDirectAIChat({
         provider: cfg.provider,
@@ -326,6 +344,8 @@ const AiAdvisor = () => {
         writePolicy: cfg.writePolicy,
         disabledTools: cfg.disabledTools,
         images,
+        currentTime,
+        weatherSummary: weatherSnapshot ? formatWeatherSummary(weatherSnapshot) : undefined,
         transactions: transactions.map((tx) => ({
           id: tx.id,
           account_name: tx.account_name ?? '',

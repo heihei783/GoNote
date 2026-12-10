@@ -9,6 +9,13 @@ import type { CreateNoteRequest, Tag, Folder } from '../types';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18nContext';
 import { scheduleNoteReminder } from '../lib/reminders';
+import {
+    fetchCurrentWeather,
+    readCachedWeather,
+    saveNoteWeather,
+    type WeatherSnapshot,
+} from '../lib/weather';
+import { WeatherIcon } from './ui/WeatherIcon';
 
 function defaultRemindLocalValue(): string {
     const d = new Date(Date.now() + 60 * 60 * 1000);
@@ -30,11 +37,43 @@ const CreateNote = () => {
     const [newTagName, setNewTagName] = useState('');
     const [noteMode, setNoteMode] = useState<'note' | 'memo'>('note');
     const [remindAt, setRemindAt] = useState(() => defaultRemindLocalValue());
+    const [weather, setWeather] = useState<WeatherSnapshot | null>(() => readCachedWeather());
+    const [attachWeather, setAttachWeather] = useState(true);
+    const [loadingWeather, setLoadingWeather] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
 
     useEffect(() => {
         loadData();
+        let cancelled = false;
+        void (async () => {
+            setLoadingWeather(true);
+            try {
+                const w = await fetchCurrentWeather();
+                if (!cancelled) setWeather(w);
+            } catch {
+                // ignore when offline
+            } finally {
+                if (!cancelled) setLoadingWeather(false);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
     }, []);
+
+    const handleRefreshWeather = async () => {
+        if (loadingWeather) return;
+        setLoadingWeather(true);
+        try {
+            const w = await fetchCurrentWeather(true);
+            setWeather(w);
+            setAttachWeather(true);
+        } catch {
+            showError('获取定位或天气失败');
+        } finally {
+            setLoadingWeather(false);
+        }
+    };
 
     const loadData = async () => {
         try {
@@ -69,6 +108,9 @@ const CreateNote = () => {
             const created = await noteService.create(noteData);
             if (noteMode === 'memo' && remindAt) {
                 await scheduleNoteReminder(created.id, created.title, new Date(remindAt).toISOString());
+            }
+            if (attachWeather && weather) {
+                saveNoteWeather(created.id, weather);
             }
             showSuccess(noteMode === 'memo' ? '备忘录与提醒已设置' : t('create.created'));
             navigate('/dashboard');
@@ -161,16 +203,46 @@ const CreateNote = () => {
                                     onChange={(e) => setTitle(e.target.value)}
                                 />
                             </div>
-                            <button
-                                aria-label={isPinned ? t('note.unpin') : t('note.pin')}
-                                onClick={() => setIsPinned(!isPinned)}
-                                className={`group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-all cursor-pointer ${isPinned
-                                    ? 'border-primary bg-primary/10 text-primary'
-                                    : 'border-transparent hover:border-gray-200 dark:hover:border-border-dark hover:bg-gray-50 dark:hover:bg-white/5'
-                                    }`}
-                            >
-                                <span className={`material-symbols-outlined text-[24px] ${isPinned ? 'fill-1' : 'text-gray-400 group-hover:text-primary dark:text-gray-500'}`}>push_pin</span>
-                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                                {weather ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setAttachWeather((v) => !v)}
+                                        title={attachWeather ? '已开启：保存时记录当前天气（点击取消）' : '已关闭：点击附带当前天气'}
+                                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
+                                            attachWeather
+                                                ? 'border-sky-300/70 bg-sky-50/90 text-sky-700 dark:border-sky-400/30 dark:bg-sky-900/30 dark:text-sky-200'
+                                                : 'border-border-light bg-gray-100/70 text-gray-400 dark:border-white/10 dark:bg-white/5 opacity-60'
+                                        }`}
+                                    >
+                                        <WeatherIcon kind={weather.kind} size={18} />
+                                        <span>{weather.conditionText}</span>
+                                        <span>{weather.temperatureC}°C</span>
+                                        <span className="hidden sm:inline text-[11px] opacity-75">· {weather.city}</span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleRefreshWeather()}
+                                        className="inline-flex items-center gap-1 rounded-full border border-border-light dark:border-white/15 px-2.5 py-1 text-xs text-gray-500 hover:text-primary cursor-pointer"
+                                    >
+                                        <span className="material-symbols-outlined text-[15px]">
+                                            {loadingWeather ? 'progress_activity' : 'my_location'}
+                                        </span>
+                                        <span>{loadingWeather ? '定位中...' : '获取天气'}</span>
+                                    </button>
+                                )}
+                                <button
+                                    aria-label={isPinned ? t('note.unpin') : t('note.pin')}
+                                    onClick={() => setIsPinned(!isPinned)}
+                                    className={`group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-all cursor-pointer ${isPinned
+                                        ? 'border-primary bg-primary/10 text-primary'
+                                        : 'border-transparent hover:border-gray-200 dark:hover:border-border-dark hover:bg-gray-50 dark:hover:bg-white/5'
+                                        }`}
+                                >
+                                    <span className={`material-symbols-outlined text-[24px] ${isPinned ? 'fill-1' : 'text-gray-400 group-hover:text-primary dark:text-gray-500'}`}>push_pin</span>
+                                </button>
+                            </div>
                         </div>
 
                         {/* Note vs Memo Reminder */}

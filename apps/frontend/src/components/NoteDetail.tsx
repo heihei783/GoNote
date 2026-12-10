@@ -11,6 +11,8 @@ import type { Note, Tag, Folder, UpdateNoteRequest } from '../types';
 import { useToast } from '../hooks/useToast';
 import { useConfirmModal } from './ConfirmModal';
 import { useI18n } from '../i18n/I18nContext';
+import { getNoteWeather } from '../lib/weather';
+import { WeatherIcon } from './ui/WeatherIcon';
 
 const NoteDetail = () => {
     const { id } = useParams<{ id: string }>();
@@ -295,6 +297,17 @@ const NoteDetail = () => {
                                     {note.folder.name}
                                 </Link>
                             )}
+                            {(() => {
+                                const w = getNoteWeather(note.id);
+                                if (!w) return null;
+                                return (
+                                    <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-sky-300/60 bg-sky-50/80 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-400/30 dark:bg-sky-900/30 dark:text-sky-200">
+                                        <WeatherIcon kind={w.kind} size={16} />
+                                        <span>{w.conditionText} {w.temperatureC}°C</span>
+                                        <span className="opacity-75">· {w.city}</span>
+                                    </span>
+                                );
+                            })()}
                         </div>
 
                         {/* Tags */}

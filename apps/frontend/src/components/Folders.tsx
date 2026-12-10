@@ -126,76 +126,76 @@ const Folders = () => {
     }
 
     return (
-        <div className="flex-1 overflow-y-auto p-4 md:p-8">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-6">
             <ConfirmModal />
-            <div className="mx-auto flex max-w-6xl flex-col gap-6 md:gap-8">
-                {/* Header */}
-                <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-                    <div>
-                        <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 dark:text-white">{t('folders.title')}</h2>
-                        <p className="mt-1 text-gray-500 dark:text-gray-400">{t('folders.subtitle')}</p>
+            <div className="mx-auto flex max-w-6xl flex-col gap-3.5 sm:gap-5">
+                {/* Compact Header */}
+                <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                        <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white truncate">{t('folders.title')}</h2>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{t('folders.subtitle')}</p>
                     </div>
                     <button
                         onClick={openCreateModal}
-                        className="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 dark:focus:ring-offset-background-dark transition-all cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-primary/90 transition-all cursor-pointer shrink-0"
                     >
-                        <span className="material-symbols-outlined text-[20px]">create_new_folder</span>
+                        <span className="material-symbols-outlined text-[18px]">create_new_folder</span>
                         <span>{t('folders.new')}</span>
                     </button>
                 </div>
 
                 {folders.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                        <span className="material-symbols-outlined text-[64px] text-gray-300 dark:text-gray-600 mb-4">folder_off</span>
-                        <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">{t('folders.emptyTitle')}</h3>
-                        <p className="text-gray-500 dark:text-gray-400 mb-6">{t('folders.emptyBody')}</p>
+                    <div className="flex flex-col items-center justify-center py-12 text-center">
+                        <span className="material-symbols-outlined text-[52px] text-gray-300 dark:text-gray-600 mb-3">folder_off</span>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">{t('folders.emptyTitle')}</h3>
+                        <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-5">{t('folders.emptyBody')}</p>
                         <button
                             onClick={openCreateModal}
-                            className="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary/90"
+                            className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-primary/90"
                         >
-                            <span className="material-symbols-outlined text-[20px]">create_new_folder</span>
+                            <span className="material-symbols-outlined text-[18px]">create_new_folder</span>
                             <span>{t('folders.createFirst')}</span>
                         </button>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                         {folders.map(folder => {
                             const colorClasses = getColorClasses(folder.color);
                             return (
                                 <Link
                                     key={folder.id}
                                     to={`/folders/${folder.id}`}
-                                    className="group relative flex flex-col h-full rounded-xl border border-border-light bg-card-light p-5 shadow-sm transition-all hover:shadow-lg hover:-translate-y-1 dark:border-border-dark dark:bg-card-dark"
+                                    className="group relative flex flex-col h-full rounded-2xl border border-pink-200/60 bg-white/85 p-3 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 dark:border-border-dark dark:bg-card-dark/90 backdrop-blur-sm"
                                 >
-                                    <div className="absolute right-3 top-3 opacity-100 md:opacity-0 transition-opacity md:group-hover:opacity-100 flex gap-1">
+                                    <div className="absolute right-2 top-2 opacity-100 md:opacity-0 transition-opacity md:group-hover:opacity-100 flex gap-0.5">
                                         <button
                                             onClick={(e) => openEditModal(folder, e)}
                                             className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/10 dark:hover:text-gray-200 cursor-pointer"
                                             title={t('common.edit')}
                                         >
-                                            <span className="material-symbols-outlined text-[18px]">edit</span>
+                                            <span className="material-symbols-outlined text-[15px]">edit</span>
                                         </button>
                                         <button
                                             onClick={(e) => handleDelete(folder, e)}
                                             className="rounded-full p-1 text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 cursor-pointer"
                                             title={t('common.delete')}
                                         >
-                                            <span className="material-symbols-outlined text-[18px]">delete</span>
+                                            <span className="material-symbols-outlined text-[15px]">delete</span>
                                         </button>
                                     </div>
-                                    <div className="mb-4 flex items-start justify-between">
-                                        <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${colorClasses.bg} ${colorClasses.text}`}>
-                                            <span className="material-symbols-outlined text-[24px]">{folder.icon || 'folder'}</span>
+                                    <div className="mb-2 flex items-start justify-between">
+                                        <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${colorClasses.bg} ${colorClasses.text}`}>
+                                            <span className="material-symbols-outlined text-[18px]">{folder.icon || 'folder'}</span>
                                         </div>
                                     </div>
-                                    <div className="flex flex-col flex-1">
-                                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">{folder.name}</h3>
-                                        <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2">{folder.description || t('common.noDescription')}</p>
+                                    <div className="flex flex-col flex-1 min-w-0">
+                                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white truncate">{folder.name}</h3>
+                                        <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">{folder.description || t('common.noDescription')}</p>
                                     </div>
-                                    <div className="mt-4 pt-4 border-t border-border-light dark:border-border-dark flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                    <div className="mt-2 pt-2 border-t border-border-light dark:border-border-dark flex items-center justify-between text-[10px] text-gray-500 dark:text-gray-400">
                                         <span>{noteCount(folder.note_count)}</span>
                                     </div>
-                                    <div className={`absolute bottom-0 left-0 h-1 ${colorClasses.accent} w-full rounded-b-xl opacity-0 group-hover:opacity-100 transition-opacity`}></div>
+                                    <div className={`absolute bottom-0 left-0 h-0.5 ${colorClasses.accent} w-full rounded-b-2xl opacity-0 group-hover:opacity-100 transition-opacity`}></div>
                                 </Link>
                             );
                         })}

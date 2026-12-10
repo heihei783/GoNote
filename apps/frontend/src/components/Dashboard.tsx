@@ -75,25 +75,25 @@ const Dashboard = () => {
     }
 
     return (
-        <div className="flex-1 overflow-y-auto p-4 md:p-8">
-            <div className="mx-auto flex max-w-6xl flex-col gap-6 md:gap-8">
-                {/* Page Heading & Actions */}
-                <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-                    <div>
-                        <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-6">
+            <div className="mx-auto flex max-w-6xl flex-col gap-3.5 sm:gap-4">
+                {/* Compact Page Heading & Actions */}
+                <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                        <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white truncate">
                             {t('dashboard.greetingLine', { greeting: getGreeting(), name: getUserName() })}
                         </h2>
-                        <p className="mt-1 text-gray-500 dark:text-gray-400">{t('dashboard.subtitle')}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{t('dashboard.subtitle')}</p>
                     </div>
-                    <Link to="/create" className="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 dark:focus:ring-offset-background-dark transition-all cursor-pointer">
-                        <span className="material-symbols-outlined text-[20px]">add</span>
+                    <Link to="/create" className="flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-primary/90 transition-all cursor-pointer shrink-0">
+                        <span className="material-symbols-outlined text-[18px]">add</span>
                         <span>{t('dashboard.addNote')}</span>
                     </Link>
                 </div>
                 {/* Upper-middle Search Bar */}
                 <div className="relative">
-                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-                        <span className="material-symbols-outlined text-gray-400 dark:text-gray-500 text-[20px]">search</span>
+                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+                        <span className="material-symbols-outlined text-gray-400 dark:text-gray-500 text-[18px]">search</span>
                     </div>
                     <input
                         type="search"
@@ -101,7 +101,7 @@ const Dashboard = () => {
                         placeholder={t('header.searchPlaceholder')}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="block w-full min-h-[46px] rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark py-2.5 pl-11 pr-10 text-sm text-gray-900 placeholder-gray-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary dark:text-white"
+                        className="block w-full rounded-xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark py-2 pl-10 pr-9 text-xs sm:text-sm text-gray-900 placeholder-gray-400 shadow-xs focus:outline-none focus:ring-2 focus:ring-primary dark:text-white"
                     />
                     {searchQuery && (
                         <button

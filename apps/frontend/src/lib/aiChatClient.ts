@@ -59,6 +59,8 @@ export interface DirectChatRequest {
   notes: NoteContext[];
   disabledTools?: string[];
   images?: string[];
+  currentTime?: string;
+  weatherSummary?: string;
   onProgress?: (event: ChatProgressEvent) => void;
 }
 
@@ -87,6 +89,13 @@ function buildSystemPrompt(req: DirectChatRequest): string {
   if (mems.length > 0) {
     parts.push(`\n【长期记忆（关于用户的已知习惯与偏好）】\n${mems.map((m) => `- ${m}`).join('\n')}`);
   }
+
+  const nowStr = req.currentTime?.trim() || new Date().toLocaleString('zh-CN', { hour12: false, weekday: 'long' });
+  const envLines = [`- 当前时间：${nowStr}`];
+  if (req.weatherSummary?.trim()) {
+    envLines.push(`- 当前所在位置与天气：${req.weatherSummary.trim()}`);
+  }
+  parts.push(`\n【当前时间与天气环境】\n${envLines.join('\n')}`);
 
   let policyText =
     '当前为手动确认模式，当用户要求记账、删账或润色/新建笔记时，请调用对应写入工具生成待确认操作，并向用户说明等待其点击确认。';

@@ -6,6 +6,7 @@ import {
   testModelAvailability,
 } from '../src/lib/aiModelClient';
 import { runDirectAIChat } from '../src/lib/aiChatClient';
+import { formatWeatherSummary, mapWmoCode } from '../src/lib/weather';
 
 describe('AI_MODEL_PRESETS', () => {
   it('excludes local ollama and covers major cloud vendors without concrete model names', () => {
@@ -320,5 +321,56 @@ describe('runDirectAIChat', () => {
     expect(res.visuals[0].title).toBe('本月消费构成图');
     expect(res.visuals[0].height).toBe(240);
     expect(res.visuals[0].html).toContain('<svg');
+  });
+
+  it('injects currentTime and weatherSummary into the system prompt and maps weather codes', async () => {
+    const sunny = mapWmoCode(0, true);
+    expect(sunny).toEqual({ conditionText: '晴', kind: 'sunny' });
+    const rain = mapWmoCode(61, false);
+    expect(rain).toEqual({ conditionText: '下雨', kind: 'rain' });
+    expect(
+      formatWeatherSummary({
+        city: '杭州',
+        temperatureC: 18,
+        weatherCode: 0,
+        conditionText: '晴',
+        kind: 'sunny',
+        isDay: true,
+        fetchedAt: Date.now(),
+      }),
+    ).toBe('杭州 · 晴 18°C');
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '今天杭州晴天 18°C，适合出门散步哦~' } }],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await runDirectAIChat({
+      provider: 'openai',
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-test',
+      model: 'deepseek-flash',
+      message: '今天适合出门吗',
+      history: [],
+      personaPrompt: '温柔',
+      longTermMemories: [],
+      writePolicy: 'readonly',
+      currentTime: '2026-12-07 星期一 18:30',
+      weatherSummary: '杭州 · 晴 18°C',
+      transactions: [],
+      notes: [],
+    });
+
+    const bodyArg = JSON.parse((fetchMock.mock.calls[0]?.[1] as { body: string }).body) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    const sysPrompt = bodyArg.messages[0].content;
+    expect(sysPrompt).toContain('2026-12-07 星期一 18:30');
+    expect(sysPrompt).toContain('杭州 · 晴 18°C');
   });
 });

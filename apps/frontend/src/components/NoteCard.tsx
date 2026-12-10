@@ -7,6 +7,8 @@ import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18nContext';
 import { useConfirmModal } from './ConfirmModal';
 import { cancelNoteReminder, getNoteReminder } from '../lib/reminders';
+import { getNoteWeather, removeNoteWeather } from '../lib/weather';
+import { WeatherIcon } from './ui/WeatherIcon';
 
 interface NoteCardProps {
     id?: string;
@@ -71,6 +73,7 @@ const NoteCard = ({ id, title, content, date, tag, tagColor, isPinned, children,
         try {
             await noteService.delete(id);
             await cancelNoteReminder(id);
+            removeNoteWeather(id);
             toast.success(t('note.deleted'));
             onUpdate?.();
         } catch (error) {
@@ -78,6 +81,7 @@ const NoteCard = ({ id, title, content, date, tag, tagColor, isPinned, children,
         }
     };
 
+    const weather = id ? getNoteWeather(id) : undefined;
     const reminder = id ? getNoteReminder(id) : undefined;
     const reminderLabel = reminder
         ? (() => {
@@ -88,7 +92,7 @@ const NoteCard = ({ id, title, content, date, tag, tagColor, isPinned, children,
         : '';
 
     const cardContent = (
-        <div className="group relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border-light bg-card-light p-3.5 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 dark:border-border-dark dark:bg-card-dark cursor-pointer">
+        <div className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-pink-200/60 bg-white/85 p-3.5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md hover:shadow-purple-500/10 hover:-translate-y-0.5 dark:border-border-dark dark:bg-card-dark/90 backdrop-blur-sm cursor-pointer">
             {/* Action buttons - always visible on touch devices, hover-revealed on desktop */}
             <div className="absolute right-2 top-2 opacity-100 md:opacity-0 transition-opacity md:group-hover:opacity-100 flex gap-0.5">
                 <button
@@ -121,10 +125,20 @@ const NoteCard = ({ id, title, content, date, tag, tagColor, isPinned, children,
                         {content.startsWith('<') ? htmlToPreview(content, 120) : content}
                     </p>
                 )}
-                {reminderLabel && (
-                    <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-300">
-                        <span className="material-symbols-outlined text-[12px]">alarm</span>
-                        <span>{reminderLabel}</span>
+                {(reminderLabel || weather) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {weather && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/12 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                                <WeatherIcon kind={weather.kind} size={13} />
+                                <span>{weather.conditionText} {weather.temperatureC}°C</span>
+                            </span>
+                        )}
+                        {reminderLabel && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-300">
+                                <span className="material-symbols-outlined text-[12px]">alarm</span>
+                                <span>{reminderLabel}</span>
+                            </span>
+                        )}
                     </div>
                 )}
             </div>

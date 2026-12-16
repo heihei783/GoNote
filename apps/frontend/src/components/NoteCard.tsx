@@ -92,63 +92,76 @@ const NoteCard = ({ id, title, content, date, tag, tagColor, isPinned, children,
         : '';
 
     const cardContent = (
-        <div className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-pink-200/60 bg-white/85 p-3.5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md hover:shadow-purple-500/10 hover:-translate-y-0.5 dark:border-border-dark dark:bg-card-dark/90 backdrop-blur-sm cursor-pointer">
-            {/* Action buttons - always visible on touch devices, hover-revealed on desktop */}
-            <div className="absolute right-2 top-2 opacity-100 md:opacity-0 transition-opacity md:group-hover:opacity-100 flex gap-0.5">
-                <button
-                    onClick={handleTogglePin}
-                    className={`rounded-full p-1 transition-colors cursor-pointer ${isPinned ? 'text-primary bg-primary/10 hover:bg-primary/20' : 'text-gray-400 hover:bg-gray-100 hover:text-primary dark:hover:bg-white/10'}`}
-                    title={isPinned ? t('note.unpin') : t('note.pin')}
-                >
-                    <span className={`material-symbols-outlined text-[15px] ${isPinned ? 'fill-1' : ''}`}>push_pin</span>
-                </button>
-                <button
-                    onClick={handleDelete}
-                    className="rounded-full p-1 text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 cursor-pointer"
-                    title={t('common.delete')}
-                >
-                    <span className="material-symbols-outlined text-[15px]">delete</span>
-                </button>
-            </div>
+        <div className="frosted-folder group relative pt-1.5 cursor-pointer h-full flex flex-col">
+            {/* Subtle peeking back sheet behind the note */}
+            <div className="pointer-events-none mx-2.5 h-3 rounded-t-xl bg-gradient-to-r from-indigo-200/75 via-purple-100/80 to-sky-200/75 dark:from-indigo-500/30 dark:via-purple-500/25 dark:to-sky-500/30 border border-white/70 dark:border-white/15 shadow-xs transition-transform duration-300 group-hover:-translate-y-0.5" />
 
-            {/* Pinned indicator */}
-            {isPinned && (
-                <div className="absolute left-0 top-0 w-1 h-full bg-primary rounded-l-xl"></div>
-            )}
+            {/* Front Frosted-Glass Note Card */}
+            <div className="frosted-folder-pocket relative -mt-1.5 flex h-full flex-1 flex-col justify-between overflow-hidden rounded-2xl p-3.5">
+                {/* Action buttons - always visible on touch devices, hover-revealed on desktop */}
+                <div className="absolute right-2.5 top-2.5 z-10 opacity-100 md:opacity-0 transition-opacity md:group-hover:opacity-100 flex gap-1">
+                    <button
+                        onClick={handleTogglePin}
+                        className={`frosted-squircle-light flex h-6 w-6 items-center justify-center rounded-lg cursor-pointer ${isPinned ? 'text-primary' : 'text-gray-400 hover:text-primary'}`}
+                        title={isPinned ? t('note.unpin') : t('note.pin')}
+                    >
+                        <span className={`material-symbols-outlined text-[13px] ${isPinned ? 'fill-1' : ''}`}>push_pin</span>
+                    </button>
+                    <button
+                        onClick={handleDelete}
+                        className="frosted-squircle-light flex h-6 w-6 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 cursor-pointer"
+                        title={t('common.delete')}
+                    >
+                        <span className="material-symbols-outlined text-[13px]">delete</span>
+                    </button>
+                </div>
 
-            <div className="min-w-0">
-                <h3 className="mb-1 text-sm font-semibold text-gray-900 dark:text-white truncate pr-12">{title}</h3>
-                {children ? (
-                    children
-                ) : (
-                    <p className="line-clamp-2 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
-                        {content.startsWith('<') ? htmlToPreview(content, 120) : content}
-                    </p>
+                {/* Pinned indicator */}
+                {isPinned && (
+                    <div className="absolute left-0 top-0 w-1 h-full bg-gradient-to-b from-primary via-purple-400 to-sky-400 rounded-l-2xl"></div>
                 )}
-                {(reminderLabel || weather) && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        {weather && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/12 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
-                                <WeatherIcon kind={weather.kind} size={13} />
-                                <span>{weather.conditionText} {weather.temperatureC}°C</span>
-                            </span>
-                        )}
-                        {reminderLabel && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-300">
-                                <span className="material-symbols-outlined text-[12px]">alarm</span>
-                                <span>{reminderLabel}</span>
-                            </span>
-                        )}
+
+                <div className="min-w-0">
+                    <div className="mb-1 flex items-center gap-1.5 pr-14">
+                        <span className="font-mono text-[9px] tracking-wider uppercase text-gray-400 dark:text-gray-400 shrink-0">
+                            NOTE
+                        </span>
+                        <span className="text-gray-300 dark:text-gray-600 text-[10px]">·</span>
+                        <span className="font-mono text-[9px] text-gray-400 dark:text-gray-400 truncate">{date}</span>
                     </div>
-                )}
-            </div>
-            <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-border-light pt-2 dark:border-border-dark">
-                {tag ? (
-                    <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset truncate max-w-[55%] ${getTagStyles(tagColor)}`}>{tag}</span>
-                ) : (
-                    <span></span>
-                )}
-                <span className="text-[10px] text-gray-400 shrink-0">{date}</span>
+                    <h3 className="mb-1 text-sm font-bold text-gray-900 dark:text-white truncate pr-12">{title}</h3>
+                    {children ? (
+                        children
+                    ) : (
+                        <p className="line-clamp-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300/90">
+                            {content.startsWith('<') ? htmlToPreview(content, 120) : content}
+                        </p>
+                    )}
+                    {(reminderLabel || weather) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            {weather && (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/12 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                                    <WeatherIcon kind={weather.kind} size={13} />
+                                    <span>{weather.conditionText} {weather.temperatureC}°C</span>
+                                </span>
+                            )}
+                            {reminderLabel && (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-300">
+                                    <span className="material-symbols-outlined text-[12px]">alarm</span>
+                                    <span>{reminderLabel}</span>
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-black/5 dark:border-white/10 pt-2">
+                    {tag ? (
+                        <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset truncate max-w-[65%] ${getTagStyles(tagColor)}`}>{tag}</span>
+                    ) : (
+                        <span></span>
+                    )}
+                    <span className="material-symbols-outlined text-[15px] text-gray-400/80 group-hover:text-primary transition-colors">arrow_forward</span>
+                </div>
             </div>
         </div>
     );

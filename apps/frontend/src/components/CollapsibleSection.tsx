@@ -24,7 +24,7 @@ const CollapsibleSection = ({
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <section className="rounded-2xl border border-purple-200/60 dark:border-white/12 bg-white/85 dark:bg-[#1E1940]/90 backdrop-blur-md shadow-sm transition-all">
+    <section className="tactile-card rounded-3xl">
       <div
         role="button"
         tabIndex={0}

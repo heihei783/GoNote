@@ -513,6 +513,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = { en, zh };
  */
 export const ERROR_MESSAGE_KEYS: Record<string, MessageKey> = {
   'Title is required': 'errors.titleRequired',
+  'Folder name is required': 'folders.nameRequired',
   'Note not found': 'errors.noteNotFound',
   'Folder not found': 'errors.folderNotFound',
   'Tag not found': 'errors.tagNotFound',

@@ -302,9 +302,26 @@ const Ledger = () => {
           onChange={(e) => void handleImportFile(e)}
         />
 
-        {/* Compact Hero Monthly Summary Card */}
-        <div className="rounded-2xl bg-gradient-to-br from-[#2B205C]/95 via-[#6D4AFF]/85 to-[#38BDF8]/75 p-3.5 sm:p-4 text-white shadow-lg shadow-indigo-950/25 border border-white/20 backdrop-blur-md space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Nimbus-style Glossy Wave Monthly Summary Card */}
+        <div className="nimbus-hero-card relative overflow-hidden rounded-[26px] p-4 sm:p-5 text-white space-y-3">
+          {/* Diagonal glossy sheen */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(255,255,255,0.28)_0%,rgba(255,255,255,0.06)_36%,transparent_55%)]"
+          />
+          {/* Translucent layered wave */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 400 80"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute bottom-0 left-0 w-full h-16 opacity-25"
+          >
+            <path
+              d="M0,36 C70,12 130,58 210,32 C285,8 340,48 400,26 L400,80 L0,80 Z"
+              fill="#ffffff"
+            />
+          </svg>
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <SelectMenu
                 ariaLabel={en ? 'Select month' : '选择月份'}
@@ -312,9 +329,9 @@ const Ledger = () => {
                 value={month}
                 onChange={setMonth}
                 options={monthOptions}
-                triggerClassName="!bg-indigo-950/35 hover:!bg-indigo-950/50 !border-white/30 !text-white"
+                triggerClassName="!bg-white/18 hover:!bg-white/28 !border-white/35 !text-white !shadow-sm"
               />
-              <span className="text-[11px] text-white/85">
+              <span className="text-[11px] font-medium text-white/90">
                 {summary?.tx_count ?? 0} {en ? 'txs' : '笔'}
               </span>
             </div>
@@ -323,7 +340,7 @@ const Ledger = () => {
               <button
                 type="button"
                 onClick={() => importInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-lg bg-indigo-950/35 hover:bg-indigo-950/50 px-2.5 py-1 text-[11px] font-medium text-white border border-white/30 backdrop-blur-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl bg-white/18 hover:bg-white/28 active:translate-y-[1px] px-2.5 py-1 text-[11px] font-medium text-white border border-white/35 shadow-xs backdrop-blur-md transition-all cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[13px]">upload_file</span>
                 <span>{en ? 'Import' : '导入'}</span>
@@ -337,7 +354,7 @@ const Ledger = () => {
                 placeholder={en ? 'Export' : '导出'}
                 disabled={transactions.length === 0}
                 onChange={handleExportSelect}
-                triggerClassName="!bg-indigo-950/35 hover:!bg-indigo-950/50 !border-white/30 !text-white !px-2.5 !py-1 !text-[11px] !rounded-lg"
+                triggerClassName="!bg-white/18 hover:!bg-white/28 !border-white/35 !text-white !px-2.5 !py-1 !text-[11px] !rounded-xl !shadow-sm"
                 options={[
                   { value: 'csv', label: en ? 'Export CSV (Excel)' : '导出 CSV (Excel)' },
                   { value: 'json', label: en ? 'Export JSON Backup' : '导出 JSON 备份' },
@@ -346,17 +363,17 @@ const Ledger = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="relative z-10 flex items-center justify-between gap-3">
             <div>
-              <div className="text-[11px] text-white/75">{en ? 'Monthly Balance' : '本月结余'}</div>
-              <div className="text-2xl font-bold tracking-tight">
+              <div className="text-[11px] font-medium text-white/80">{en ? 'Monthly Balance' : '本月结余'}</div>
+              <div className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow-xs">
                 ¥{formatCents(summary?.net_cents ?? 0)}
               </div>
             </div>
             <button
               type="button"
               onClick={() => setShowForm((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-xl bg-white text-primary px-3.5 py-2 text-xs sm:text-sm font-semibold shadow-sm hover:bg-white/90 transition-colors cursor-pointer shrink-0"
+              className="tactile-btn inline-flex items-center gap-1 rounded-full !text-indigo-700 dark:!text-white px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer shrink-0"
             >
               <span className="material-symbols-outlined text-[17px]">
                 {showForm ? 'close' : 'add'}
@@ -365,15 +382,15 @@ const Ledger = () => {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/15 text-xs">
+          <div className="relative z-10 grid grid-cols-2 gap-3 pt-2 border-t border-white/25 text-xs">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-white/75">{en ? 'Expense' : '支出'}</span>
+              <span className="text-white/80">{en ? 'Expense' : '支出'}</span>
               <span className="font-semibold text-sm">
                 ¥{formatCents(summary?.total_expense_cents ?? 0)}
               </span>
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-white/75">{en ? 'Income' : '收入'}</span>
+              <span className="text-white/80">{en ? 'Income' : '收入'}</span>
               <span className="font-semibold text-sm">
                 ¥{formatCents(summary?.total_income_cents ?? 0)}
               </span>
@@ -385,7 +402,7 @@ const Ledger = () => {
         {showForm && (
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-4 sm:p-5 space-y-4 shadow-sm"
+            className="tactile-card rounded-3xl p-4 sm:p-5 space-y-4"
           >
             <div className="flex gap-2">
               {(['expense', 'income'] as const).map((kind) => (

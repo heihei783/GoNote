@@ -151,7 +151,7 @@ const FolderDetail = () => {
                 <div className="flex flex-col gap-4">
                     <div className="flex items-center justify-between gap-3">
                         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('folders.notesInFolder')}</h2>
-                        <Link to="/create" className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary/90">
+                        <Link to={`/create?folderId=${encodeURIComponent(folder.id)}`} className="tactile-btn-primary flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-semibold text-white">
                             <span className="material-symbols-outlined text-[18px]">add</span>
                             {t('folders.addNote')}
                         </Link>

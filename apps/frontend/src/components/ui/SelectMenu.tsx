@@ -175,8 +175,9 @@ export function SelectMenu({
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-xl border border-border-light dark:border-white/15 bg-white/80 dark:bg-[#241E4E]/90 text-left text-gray-900 dark:text-white backdrop-blur-md transition-all focus:outline-none focus:ring-2 focus:ring-primary/70 disabled:opacity-40 cursor-pointer',
-          compact ? 'px-3 py-1.5 text-xs font-medium' : 'px-3.5 py-2.5 text-sm',
+          'tactile-btn flex w-full items-center justify-between gap-2 rounded-2xl text-left text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-40 cursor-pointer',
+          open && 'ring-2 ring-primary/50',
+          compact ? 'px-3 py-1.5 text-xs font-medium rounded-xl' : 'px-3.5 py-2.5 text-sm',
           triggerClassName,
         )}
       >

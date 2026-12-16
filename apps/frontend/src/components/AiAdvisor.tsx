@@ -582,7 +582,7 @@ const AiAdvisor = () => {
       )}
 
       {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto rounded-2xl border border-border-light dark:border-border-dark bg-card-light/90 dark:bg-card-dark/90 p-4 space-y-4">
+      <div className="tactile-card flex-1 overflow-y-auto rounded-3xl p-4 space-y-4">
         {messages.map((m) => (
           <div key={m.id} className="space-y-2">
             {m.role === 'assistant' && liveThinking.visible && liveThinking.targetId === m.id && (
@@ -777,7 +777,7 @@ const AiAdvisor = () => {
           disabled={isStreaming}
           onClick={() => fileInputRef.current?.click()}
           title="上传账单 / 小票图片自动记账"
-          className="flex items-center justify-center rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark px-3.5 py-3 text-gray-600 dark:text-gray-200 hover:border-primary hover:text-primary disabled:opacity-40 cursor-pointer"
+          className="tactile-btn flex items-center justify-center rounded-2xl px-3.5 py-3 text-gray-600 dark:text-gray-200 disabled:opacity-40 cursor-pointer"
         >
           <span className="material-symbols-outlined text-[20px]">add_photo_alternate</span>
         </button>
@@ -790,12 +790,12 @@ const AiAdvisor = () => {
           onCompositionEnd={(e) => setInput(e.currentTarget.value)}
           placeholder="输入问题，或上传小票/账单截图让我自动记账..."
           readOnly={isStreaming}
-          className="flex-1 min-w-0 rounded-2xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark px-4 py-3 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
+          className="tactile-input flex-1 min-w-0 rounded-2xl px-4 py-3 text-sm text-gray-900 dark:text-white"
         />
         <button
           type="submit"
           disabled={isStreaming}
-          className="flex items-center justify-center rounded-2xl bg-primary px-4 py-3 text-white hover:bg-primary/90 disabled:opacity-40 cursor-pointer"
+          className="tactile-btn-primary flex items-center justify-center rounded-2xl px-4 py-3 text-white disabled:opacity-40 cursor-pointer"
         >
           <span className="material-symbols-outlined text-[20px]">send</span>
         </button>

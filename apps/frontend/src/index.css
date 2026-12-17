@@ -640,6 +640,10 @@ select {
   animation: folder-card-fly-out 0.52s cubic-bezier(0.22, 1.16, 0.36, 1) var(--fly-delay, 0ms) both;
 }
 
+.material-symbols-outlined.fill-1 {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
 .folder-card-fly-back {
   animation: folder-card-fly-back 0.28s cubic-bezier(0.45, 0, 0.85, 0.5) var(--fly-delay, 0ms) both;
 }

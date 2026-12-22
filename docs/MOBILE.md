@@ -2,7 +2,9 @@
 
 > 结论：`apps/frontend` 现在同时是 **Web 应用** 和 **Android / iOS 原生应用** 的代码库。
 > 默认数据模式从「调 Go API」改成「写本机 SQLite」，后端不再是运行前提；
-> 需要时一句环境变量即可切回原来的 HTTP 模式。
+> 当前 `apps/backend` 已精简为独立的无状态 Go / Eino AI Advisor 服务，不再提供 `VITE_STORAGE_MODE=remote` 所需的旧版 CRUD/Auth 接口。
+>
+> *注：本文主要记录早期 Capacitor + SQLite 改造设计；当前 Schema 已演进至 v3（13 张表，新增记账与 AI 记忆模块），编辑器已改为纯文本/Markdown（`react-markdown`）。*
 
 ---
 
@@ -173,7 +175,7 @@ src/components/LanguageSwitch.tsx   切换控件（设置页 / 登录页 / 落�
 
 | 项 | 行为 |
 |---|---|
-| 默认语言 | 先读 `localStorage.gonote.locale`；没有则看 `navigator.language`（`zh*` → 中文，其余 → English） |
+| 默认语言 | 先读 `localStorage.gonote.locale`；没有则默认 `'zh'`（中文） |
 | 切换位置 | 设置页「语言」卡片；登录 / 注册页卡片右上角；落地页导航栏 |
 | 生效方式 | 立即重渲染（Context），同时同步 `<html lang>`（影响输入法与读屏） |
 | 持久化 | 写入 `localStorage.gonote.locale`，重装/清数据后回到跟随系统 |

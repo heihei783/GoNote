@@ -60,7 +60,7 @@
 | Markdown 解析 | `react-markdown` + `xlsx` (SheetJS) | Markdown 渲染与 `.xlsx/.xls` 账单解析 |
 | 原生移动壳 | Capacitor 8 | 打包 Android / iOS 应用，使用 `CapacitorHttp` 绕过跨域 |
 | 本地存储 | `@capacitor-community/sqlite` / `sql.js` | 真机原生 SQLite，浏览器端 `sql.js` + IndexedDB 持久化 |
-| 可选后端（`apps/backend`） | Go + Gin + CloudWeGo Eino | 可选服务端扩展模块（日常移动端与 Web 端无需启动） |
+| 可选后端（`apps/backend`） | Go 1.24 + Gin + CloudWeGo Eino | 独立的无状态 AI Advisor HTTP/SSE 服务（当前前端默认直连 LLM，不依赖后端；`VITE_STORAGE_MODE=remote` 对应旧版 CRUD 接口，当前后端未提供） |
 
 ---
 
@@ -79,7 +79,7 @@ npm install
 # 启动本地开发服务器
 npm run dev
 
-# 代码检查与单元测试（38 个测试用例，覆盖 SQLite 数据层、账单导入、天气与 AI 客户端）
+# 代码检查与单元测试（38 个测试用例，基于 node:sqlite 真实 SQLite 引擎）
 npm run lint
 npm test -- --run
 
@@ -118,7 +118,7 @@ GoNote/
 │   │   │   └── services/        # 本地数据服务封装
 │   │   ├── tests/               # Vitest 单元测试
 │   │   └── capacitor.config.ts  # Capacitor 配置
-│   └── backend/                 # 可选 Go / Gin / Eino 服务端模块
+│   └── backend/                 # 独立可选的 Go / Gin / Eino 无状态 AI Advisor 模块（前端当前不直连）
 └── docs/
     ├── MOBILE.md                # 移动端架构与打包说明
     └── screenshots/             # 界面展示截图

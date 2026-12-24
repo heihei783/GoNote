@@ -24,7 +24,10 @@ function App() {
       <AuthProvider>
         <NotificationProvider>
           <Toaster
-            position="top-center"
+            position="bottom-center"
+            containerStyle={{
+              bottom: 'calc(env(safe-area-inset-bottom) + 92px)',
+            }}
             toastOptions={{
               duration: 2400,
               style: {

@@ -48,13 +48,13 @@ const CollapsibleSection = ({
               </div>
             )
           )}
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm md:text-base font-semibold text-gray-900 dark:text-white truncate">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="text-sm md:text-base font-semibold text-gray-900 dark:text-white shrink-0">
                 {title}
               </h3>
               {badge && (
-                <span className="rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:text-gray-300 shrink-0">
+                <span className="rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:text-gray-300 truncate max-w-[180px] sm:max-w-[260px]">
                   {badge}
                 </span>
               )}

@@ -12,6 +12,8 @@ import { useI18n } from '../i18n/I18nContext';
 import { getNoteWeather } from '../lib/weather';
 import { htmlToPreview } from '../lib/preview';
 import { WeatherIcon } from './ui/WeatherIcon';
+import { hapticLight, hapticSuccess } from '../lib/haptics';
+import { useBackHandler } from '../lib/backStack';
 
 const NoteDetail = () => {
     const { id } = useParams<{ id: string }>();
@@ -26,6 +28,7 @@ const NoteDetail = () => {
     const [isEditing, setIsEditing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [showMoveModal, setShowMoveModal] = useState(false);
+    useBackHandler(showMoveModal, () => setShowMoveModal(false));
     const [isUploading, setIsUploading] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -62,6 +65,34 @@ const NoteDetail = () => {
         }
     };
 
+    const handleToggleChecklistLine = async (lineIndex: number) => {
+        if (!id || !note || !note.content) return;
+        const lines = note.content.split(/\r?\n/);
+        const target = lines[lineIndex];
+        if (typeof target !== 'string') return;
+        if (/^\s*-\s+\[\s\]\s*/.test(target)) {
+            lines[lineIndex] = target.replace(/^(\s*-\s+)\[\s\]/, '$1[x]');
+        } else if (/^\s*-\s+\[[xX]\]\s*/.test(target)) {
+            lines[lineIndex] = target.replace(/^(\s*-\s+)\[[xX]\]/, '$1[ ]');
+        } else {
+            return;
+        }
+        const nextContent = lines.join('\n');
+        hapticLight();
+        try {
+            const updated = await noteService.update(id, { title: note.title, content: nextContent });
+            setNote(updated);
+            setEditContent(nextContent);
+        } catch (error) {
+            showError(errorText(error) || t('note.failedSave'));
+        }
+    };
+
+    const insertChecklistItem = () => {
+        hapticLight();
+        setEditContent((prev) => (prev && !prev.endsWith('\n') ? `${prev}\n- [ ] ` : `${prev}- [ ] `));
+    };
+
     const handleSave = async () => {
         if (!id || !editTitle.trim()) {
             showError(t('note.titleRequired'));
@@ -79,6 +110,7 @@ const NoteDetail = () => {
             setNote(updated);
             setIsEditing(false);
             showSuccess(t('note.saved'));
+            hapticSuccess();
         } catch (error) {
             showError(errorText(error) || t('note.failedSave'));
         } finally {
@@ -251,7 +283,7 @@ const NoteDetail = () => {
                 </div>
 
                 {/* Note Content */}
-                <div className="flex flex-col rounded-xl border border-border-light bg-card-light shadow-sm dark:border-border-dark dark:bg-card-dark overflow-hidden">
+                <div className="liquid-glass-panel liquid-spring-in flex flex-col rounded-3xl overflow-hidden">
                     <div className="p-4 md:p-8 flex flex-col gap-4 border-b border-border-light dark:border-border-dark">
                         {isEditing ? (
                             <input
@@ -327,16 +359,72 @@ const NoteDetail = () => {
                     {/* Content */}
                     <div className="min-h-[280px] md:min-h-[360px] p-4 md:p-6">
                         {isEditing ? (
-                            <textarea
-                                value={editContent}
-                                onChange={(e) => setEditContent(e.target.value)}
-                                rows={14}
-                                className="w-full min-h-[280px] md:min-h-[360px] resize-y rounded-2xl border border-purple-200/60 dark:border-white/15 bg-white/60 dark:bg-[#171236]/60 p-4 text-sm leading-relaxed text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary/60"
-                            />
+                            <div className="space-y-2.5">
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={insertChecklistItem}
+                                        className="tactile-btn inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-gray-700 dark:text-gray-200 cursor-pointer"
+                                    >
+                                        <span className="material-symbols-outlined text-[15px] text-primary">check_box</span>
+                                        <span>插入待办项</span>
+                                    </button>
+                                </div>
+                                <textarea
+                                    value={editContent}
+                                    onChange={(e) => setEditContent(e.target.value)}
+                                    rows={14}
+                                    className="tactile-input w-full min-h-[280px] md:min-h-[360px] resize-y rounded-2xl p-4 text-sm leading-relaxed text-gray-800 dark:text-gray-100"
+                                />
+                            </div>
                         ) : (
                             <div className="prose prose-gray dark:prose-invert max-w-none">
                                 {note.content?.startsWith('<') ? (
                                     <div dangerouslySetInnerHTML={{ __html: note.content }} />
+                                ) : note.content && /^\s*-\s+\[[ xX]\]\s*/m.test(note.content) ? (
+                                    <div className="space-y-2 not-prose">
+                                        {note.content.split(/\r?\n/).map((line, idx) => {
+                                            const unchecked = line.match(/^\s*-\s+\[\s\]\s*(.*)$/);
+                                            const checked = line.match(/^\s*-\s+\[[xX]\]\s*(.*)$/);
+                                            if (unchecked || checked) {
+                                                const isDone = Boolean(checked);
+                                                const label = (checked ? checked[1] : unchecked?.[1]) || '';
+                                                return (
+                                                    <button
+                                                        key={idx}
+                                                        type="button"
+                                                        onClick={() => void handleToggleChecklistLine(idx)}
+                                                        className="tactile-card flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-left cursor-pointer transition-transform active:scale-[0.99]"
+                                                    >
+                                                        <span
+                                                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                                                                isDone
+                                                                    ? 'border-primary bg-primary text-white'
+                                                                    : 'border-gray-300 dark:border-white/25 bg-transparent'
+                                                            }`}
+                                                        >
+                                                            {isDone && <span className="material-symbols-outlined text-[14px]">check</span>}
+                                                        </span>
+                                                        <span
+                                                            className={`text-sm ${
+                                                                isDone
+                                                                    ? 'line-through text-gray-400 dark:text-gray-500'
+                                                                    : 'text-gray-800 dark:text-gray-100'
+                                                            }`}
+                                                        >
+                                                            {label}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            }
+                                            if (!line.trim()) return <div key={idx} className="h-1.5" />;
+                                            return (
+                                                <div key={idx} className="prose prose-sm dark:prose-invert max-w-none">
+                                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{line}</ReactMarkdown>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
                                 ) : (
                                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
                                         {note.content || '*No content*'}
@@ -386,8 +474,8 @@ const NoteDetail = () => {
 
                 {/* Move to Folder Modal */}
                 {showMoveModal && (
-                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                        <div className="bg-white dark:bg-card-dark rounded-xl p-6 w-full max-w-md shadow-2xl">
+                    <div className="fixed inset-0 bg-black/45 backdrop-blur-md flex items-center justify-center z-50 p-4">
+                        <div className="liquid-glass-panel liquid-spring-in rounded-3xl p-6 w-full max-w-md">
                             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-4">{t('note.moveToFolder')}</h3>
                             <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
                                 <button

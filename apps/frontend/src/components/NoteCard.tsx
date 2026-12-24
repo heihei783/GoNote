@@ -154,14 +154,12 @@ const NoteCard = ({ id, title, content, date, tag, tagColor, isPinned, children,
                         </div>
                     )}
                 </div>
-                <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-black/5 dark:border-white/10 pt-2">
-                    {tag ? (
-                        <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset truncate max-w-[65%] ${getTagStyles(tagColor)}`}>{tag}</span>
-                    ) : (
-                        <span></span>
-                    )}
-                    <span className="material-symbols-outlined text-[15px] text-gray-400/80 group-hover:text-primary transition-colors">arrow_forward</span>
-                </div>
+                {tag && (
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-black/5 dark:border-white/10 pt-2">
+                        <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset truncate max-w-[75%] ${getTagStyles(tagColor)}`}>{tag}</span>
+                        <span className="material-symbols-outlined text-[14px] text-gray-400/80 group-hover:text-primary transition-colors">arrow_forward</span>
+                    </div>
+                )}
             </div>
         </div>
     );

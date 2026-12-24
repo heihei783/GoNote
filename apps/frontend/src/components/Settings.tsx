@@ -17,6 +17,7 @@ import {
     type AIWritePolicy,
 } from '../lib/aiConfig';
 import { LiveOrb } from './ui/live-orb';
+import { SecurityBackupPanel } from './ui/SecurityBackupPanel';
 import {
     fetchAvailableModels,
     testModelAvailability,
@@ -723,6 +724,9 @@ const Settings = () => {
                 </CollapsibleSection>
 
                 {/* Collapsible: Local Storage Stats */}
+                {/* Security PIN Lock & Encrypted .gonote Full Backup */}
+                <SecurityBackupPanel />
+
                 {STORAGE_MODE === 'local' && (
                     <CollapsibleSection
                         title={t('settings.localStorage')}

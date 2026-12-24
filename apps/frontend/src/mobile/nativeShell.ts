@@ -2,6 +2,11 @@ import { Capacitor } from '@capacitor/core';
 import toast from 'react-hot-toast';
 import { parseImportedBillsAsync } from '../lib/import';
 import { localLedgerService } from '../services/local/ledgerService';
+import { consumeTopBackHandler } from '../lib/backStack';
+import { hapticLight } from '../lib/haptics';
+
+const ROOT_TABS = new Set(['/', '/ledger', '/dashboard', '/folders', '/settings']);
+let lastRootBackTs = 0;
 
 function base64ToUint8Array(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -65,11 +70,28 @@ export async function initNativeShell(): Promise<void> {
   try {
     const { App } = await import('@capacitor/app');
     await App.addListener('backButton', ({ canGoBack }) => {
-      if (canGoBack) {
+      // 1. Always close the topmost open modal/overlay/drawer first
+      if (consumeTopBackHandler()) {
+        hapticLight();
+        return;
+      }
+
+      // 2. If on a sub-page (/create, /notes/:id, /ai, etc.), navigate back
+      const currentPath = window.location.pathname;
+      if (!ROOT_TABS.has(currentPath) && canGoBack) {
         window.history.back();
         return;
       }
-      void App.exitApp();
+
+      // 3. On root tabs, double-back within 2 seconds to exit app safely
+      const now = Date.now();
+      if (now - lastRootBackTs < 2000) {
+        void App.exitApp();
+        return;
+      }
+      lastRootBackTs = now;
+      hapticLight();
+      toast('再按一次返回键退出 GoNote', { duration: 1800 });
     });
 
     await App.addListener('appUrlOpen', ({ url }) => {

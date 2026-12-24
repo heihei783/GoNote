@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { hapticLight } from "../../lib/haptics";
 
 export interface LiquidGlassTabItem {
   id: string;
@@ -344,6 +345,9 @@ export function LiquidGlassTabBar({
       }, 210);
     }
 
+    if (targetItem.id !== activeId) {
+      hapticLight();
+    }
     if (controlledValue === undefined) setInternalId(targetItem.id);
     onChange?.(targetItem.id);
     startLoop();

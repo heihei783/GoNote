@@ -713,7 +713,19 @@ export default function GlassFolder({
           <div className="gf-shadow" aria-hidden="true" />
 
           {/* back panel and its artwork */}
-          <div className="gf-back" style={{ clipPath: "path('" + BACK_PATH + "')" }} aria-hidden="true">
+          <div
+            className="gf-back"
+            style={{ clipPath: "path('" + BACK_PATH + "')", cursor: onFolderClick ? "pointer" : undefined }}
+            onClick={
+              onFolderClick
+                ? () => {
+                    setMenuOpen(false)
+                    onFolderClick()
+                  }
+                : undefined
+            }
+            aria-hidden="true"
+          >
             {image ? (
               <img className="gf-art" src={image} alt="" width={W + 24} height={H + 24} draggable={false} />
             ) : art !== "none" ? (

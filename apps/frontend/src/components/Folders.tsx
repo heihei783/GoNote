@@ -9,6 +9,7 @@ import { useConfirmModal } from './ConfirmModal';
 import { useI18n } from '../i18n/I18nContext';
 import GlassFolder, { type ArtPreset } from './ui/glass-folder-cards';
 import NoteCard from './NoteCard';
+import { useBackHandler } from '../lib/backStack';
 
 const FOLDER_COLORS = ['orange', 'pink', 'emerald', 'indigo', 'amber', 'blue', 'purple', 'green'];
 const FOLDER_ICONS = ['work', 'face', 'attach_money', 'book', 'restaurant', 'inventory_2', 'school', 'fitness_center'];
@@ -97,6 +98,9 @@ const Folders = () => {
             closeTimerRef.current = null;
         }, 300);
     };
+
+    useBackHandler(Boolean(openedFolder) && !overlayClosing, closeFolderOverlay);
+    useBackHandler(showModal, () => setShowModal(false));
 
     const loadFolders = useCallback(async () => {
         try {

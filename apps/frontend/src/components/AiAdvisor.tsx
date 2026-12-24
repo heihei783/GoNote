@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, type ChangeEvent, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import toast from 'react-hot-toast';
 import {
   AI_PERSONA_PRESETS,
@@ -97,18 +99,34 @@ async function compressImageToDataUrl(file: File, maxDim = 1280): Promise<string
   });
 }
 
-const WELCOME_MSG: ChatMessage = {
-  id: 'welcome',
-  role: 'assistant',
-  content:
-    '你好！我是你的个人财务与生活助手。你可以让我帮你分析消费、制定预算，或者直接用日常语言让我帮你记一笔账、新建或润色笔记。',
+const PERSONA_GREETINGS: Record<string, { title: string; subtitle: string }> = {
+  gentle: {
+    title: '哼，终于想起找本星灵啦？',
+    subtitle: '今天花了多少、想记点什么碎碎念，统统交给我吧',
+  },
+  strict: {
+    title: '说吧，今天又为哪笔「精致穷」买单了？',
+    subtitle: '把账单或小票扔过来，我帮你算算还能抢救多少',
+  },
+  analyst: {
+    title: '金币面板已上线，准备刷新今日进度',
+    subtitle: '记一笔支出/收入，或让我拉一份本月财务战力分析',
+  },
+  minimal: {
+    title: '今天辛苦啦，想随便聊聊吗？',
+    subtitle: '不管是记笔小账还是写段心情，我都安静听着',
+  },
+  custom: {
+    title: '随时待命，今天想做点什么？',
+    subtitle: '记账、写笔记、查消费或传小票，直接说就行',
+  },
 };
 
-const QUICK_PROMPTS = [
-  '帮我记一笔今天午饭花了 35 元，微信支付',
-  '分析本月消费习惯，看看哪里能省钱',
-  '结合账单和笔记，聊聊我最近的状态',
-  '帮我制定下个月的预算建议',
+const QUICK_STARTERS = [
+  { icon: 'restaurant', label: '记一笔午饭', prompt: '帮我记一笔今天午饭花了 35 元，微信支付' },
+  { icon: 'monitoring', label: '分析本月消费', prompt: '分析本月消费习惯，看看哪里能省钱' },
+  { icon: 'edit_note', label: '记录今日状态', prompt: '结合我最近的账单和笔记，聊聊我最近的状态' },
+  { icon: 'savings', label: '下月预算建议', prompt: '帮我制定下个月的预算建议' },
 ];
 
 async function executePendingAction(action: PendingAction): Promise<void> {
@@ -175,10 +193,10 @@ async function executePendingAction(action: PendingAction): Promise<void> {
 }
 
 const AiAdvisor = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MSG]);
+  const [searchParams] = useSearchParams();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [personaId, setPersonaId] = useState(() => readAIConfig().personaId);
-  const [showPrompts, setShowPrompts] = useState(true);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => searchParams.get('prompt') || '');
   const [pendingImages, setPendingImages] = useState<string[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [liveThinking, setLiveThinking] = useState<LiveThinkingState>({
@@ -200,7 +218,6 @@ const AiAdvisor = () => {
         const saved = await localAIMemoryService.listMessages(30);
         if (!cancelled && saved.length > 0) {
           setMessages(saved.map((m) => ({ id: m.id, role: m.role, content: m.content })));
-          setShowPrompts(false);
         }
       } catch (err) {
         console.warn('Failed to load AI history:', err);
@@ -246,8 +263,7 @@ const AiAdvisor = () => {
   const handleClearHistory = async () => {
     try {
       await localAIMemoryService.clearMessages();
-      setMessages([WELCOME_MSG]);
-      setShowPrompts(true);
+      setMessages([]);
       toast.success('已清空对话');
     } catch {
       toast.error('清空失败');
@@ -473,7 +489,6 @@ const AiAdvisor = () => {
     setInput('');
     setPendingImages([]);
     if (inputRef.current) inputRef.current.value = '';
-    setShowPrompts(false);
 
     void localAIMemoryService.appendMessage('user', trimmed).catch(() => undefined);
     await executeChatForAssistant(assistantId, trimmed, historyPayload, imgs);
@@ -508,16 +523,18 @@ const AiAdvisor = () => {
     void sendPrompt(liveValue);
   };
 
+  const activeGreeting = PERSONA_GREETINGS[personaId] ?? PERSONA_GREETINGS.gentle;
+
   return (
-    <div className="flex-1 flex flex-col min-h-0 max-w-4xl w-full mx-auto p-3 sm:p-5 gap-3">
-      {/* Compact Header */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
+    <div className="flex-1 flex flex-col min-h-0 max-w-3xl w-full mx-auto px-3 pt-1.5 pb-2 sm:px-5 gap-2.5">
+      {/* Sleek Single-Capsule AI Top Bar */}
+      <div className="liquid-glass-panel flex items-center justify-between gap-2 rounded-full px-2.5 py-1.5 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center">
             <LiveOrb
               variant="webgl"
               colors={['#9B7BFF', '#67E8F9', '#FCD34D']}
-              size={30}
+              size={26}
               interactive={false}
               blink={true}
             />
@@ -527,6 +544,7 @@ const AiAdvisor = () => {
             compact
             value={personaId}
             onChange={handlePersonaSwitch}
+            triggerClassName="!border-0 !bg-transparent !shadow-none !px-1 !py-1"
             options={AI_PERSONA_PRESETS.map((p) => ({
               value: p.id,
               label: p.name,
@@ -535,209 +553,228 @@ const AiAdvisor = () => {
           />
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            title="展开/收起快捷提问"
-            onClick={() => setShowPrompts((v) => !v)}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-border-light dark:border-white/15 text-gray-500 hover:text-primary cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px]">
-              {showPrompts ? 'expand_less' : 'bolt'}
-            </span>
-          </button>
-          <button
-            type="button"
-            title="清空对话"
-            onClick={() => void handleClearHistory()}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-border-light dark:border-white/15 text-gray-500 hover:text-rose-500 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px]">delete_sweep</span>
-          </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              title="清空对话"
+              onClick={() => void handleClearHistory()}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 hover:text-rose-500 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">delete_sweep</span>
+            </button>
+          )}
           <Link
             to="/settings"
             title="AI 模型配置"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-border-light dark:border-white/15 text-gray-500 hover:text-primary"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 hover:text-primary transition-colors"
           >
-            <span className="material-symbols-outlined text-[18px]">settings</span>
+            <span className="material-symbols-outlined text-[18px]">tune</span>
           </Link>
         </div>
       </div>
 
-      {/* Collapsible Quick Prompts */}
-      {showPrompts && (
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide shrink-0">
-          {QUICK_PROMPTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              disabled={isStreaming}
-              onClick={() => void sendPrompt(q)}
-              className="whitespace-nowrap rounded-full border border-border-light dark:border-white/15 bg-card-light dark:bg-card-dark px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:border-primary hover:text-primary disabled:opacity-40 cursor-pointer"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Airy Borderless Chat Area directly over Starry Backdrop */}
+      <div className="flex-1 overflow-y-auto px-1 py-2 space-y-3.5">
+        {messages.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center text-center px-3 py-6 liquid-spring-in">
+            <div className="mb-4 rounded-full p-2 shadow-[0_0_36px_rgba(139,123,255,0.38)]">
+              <LiveOrb
+                variant="webgl"
+                colors={['#9B7BFF', '#67E8F9', '#FCD34D']}
+                size={64}
+                interactive={false}
+                blink={true}
+              />
+            </div>
+            <h2 className="text-base sm:text-lg font-bold tracking-tight text-gray-900 dark:text-white max-w-xs">
+              {activeGreeting.title}
+            </h2>
+            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-300/80 max-w-xs leading-relaxed">
+              {activeGreeting.subtitle}
+            </p>
 
-      {/* Chat Messages */}
-      <div className="tactile-card flex-1 overflow-y-auto rounded-3xl p-4 space-y-4">
-        {messages.map((m) => (
-          <div key={m.id} className="space-y-2">
-            {m.role === 'assistant' && liveThinking.visible && liveThinking.targetId === m.id && (
-              <div className="max-w-[88%] rounded-2xl border border-primary/30 bg-card-light/95 dark:bg-[#19143B]/95 px-3.5 py-2 shadow-sm">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="flex items-center gap-1.5 font-semibold text-primary min-w-0 truncate">
-                    <LiveOrb
-                      variant="webgl"
-                      colors={['#9B7BFF', '#67E8F9', '#FCD34D']}
-                      size={16}
-                      interactive={false}
-                      blink={liveThinking.active}
-                    />
-                    <span className="truncate">
-                      {liveThinking.active
-                        ? `思考中 · ${liveThinking.steps[liveThinking.steps.length - 1] ?? '处理中...'}`
-                        : `思考完成（${liveThinking.steps.length} 步）`}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setLiveThinking((prev) => ({ ...prev, visible: false }))}
-                    className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer shrink-0"
-                    title="关闭思考窗口"
-                  >
-                    <span className="material-symbols-outlined text-[15px]">close</span>
-                  </button>
-                </div>
-                <div
-                  ref={thinkingScrollRef}
-                  className="mt-1.5 max-h-20 overflow-y-auto space-y-1 border-t border-primary/10 pt-1.5 text-[11px] text-gray-600 dark:text-gray-300"
+            {/* Compact 2x2 Starter Chips */}
+            <div className="mt-6 grid w-full max-w-sm grid-cols-2 gap-2.5">
+              {QUICK_STARTERS.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => void sendPrompt(item.prompt)}
+                  className="liquid-glass-panel flex items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-xs font-medium text-gray-700 dark:text-gray-200 transition-transform active:scale-95 hover:border-primary/40 disabled:opacity-40 cursor-pointer"
                 >
-                  {liveThinking.steps.map((s, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5 truncate">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
-                      <span className="truncate">{s}</span>
+                  <span className="material-symbols-outlined text-[16px] text-primary shrink-0">
+                    {item.icon}
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((m) => (
+            <div key={m.id} className="space-y-2">
+              {m.role === 'assistant' && liveThinking.visible && liveThinking.targetId === m.id && (
+                <div className="liquid-glass-panel max-w-[88%] rounded-2xl px-3.5 py-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-1.5 font-semibold text-primary min-w-0 truncate">
+                      <LiveOrb
+                        variant="webgl"
+                        colors={['#9B7BFF', '#67E8F9', '#FCD34D']}
+                        size={16}
+                        interactive={false}
+                        blink={liveThinking.active}
+                      />
+                      <span className="truncate">
+                        {liveThinking.active
+                          ? `思考中 · ${liveThinking.steps[liveThinking.steps.length - 1] ?? '处理中...'}`
+                          : `思考完成（${liveThinking.steps.length} 步）`}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLiveThinking((prev) => ({ ...prev, visible: false }))}
+                      className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer shrink-0"
+                      title="关闭思考窗口"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">close</span>
+                    </button>
+                  </div>
+                  <div
+                    ref={thinkingScrollRef}
+                    className="mt-1.5 max-h-20 overflow-y-auto space-y-1 border-t border-primary/10 pt-1.5 text-[11px] text-gray-600 dark:text-gray-300"
+                  >
+                    {liveThinking.steps.map((s, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5 truncate">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
+                        <span className="truncate">{s}</span>
+                      </div>
+                    ))}
+                    {liveThinking.text && (
+                      <div className="whitespace-pre-wrap rounded-lg bg-black/5 dark:bg-black/30 px-2 py-1 text-[11px] text-gray-600 dark:text-gray-300">
+                        {liveThinking.text}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  className={`max-w-[86%] rounded-3xl px-4 py-2.5 text-sm leading-relaxed ${
+                    m.role === 'user'
+                      ? 'tactile-btn-primary text-white rounded-br-md whitespace-pre-wrap'
+                      : 'liquid-glass-panel text-gray-800 dark:text-gray-100 rounded-bl-md'
+                  }`}
+                >
+                  {m.images && m.images.length > 0 && (
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {m.images.map((src, idx) => (
+                        <img
+                          key={idx}
+                          src={src}
+                          alt="已上传图片"
+                          className="h-24 w-24 rounded-xl object-cover border border-white/20"
+                        />
+                      ))}
                     </div>
-                  ))}
-                  {liveThinking.text && (
-                    <div className="whitespace-pre-wrap rounded-lg bg-black/5 dark:bg-black/30 px-2 py-1 text-[11px] text-gray-600 dark:text-gray-300">
-                      {liveThinking.text}
+                  )}
+
+                  {m.role === 'assistant' ? (
+                    <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1 prose-ul:my-1">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {m.content || (isStreaming ? '正在生成回复...' : '')}
+                      </ReactMarkdown>
+                    </div>
+                  ) : (
+                    <div className="whitespace-pre-wrap">{m.content}</div>
+                  )}
+
+                  {m.failedPrompt && (
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isStreaming}
+                        onClick={() => void handleRetryMessage(m.id, m.failedPrompt!, m.failedImages)}
+                        className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/25 disabled:opacity-40 cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">refresh</span>
+                        重新发送
+                      </button>
                     </div>
                   )}
                 </div>
               </div>
-            )}
 
-            <div className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div
-                className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                  m.role === 'user'
-                    ? 'bg-primary text-white rounded-br-sm whitespace-pre-wrap'
-                    : 'bg-gray-100 dark:bg-[#241E4E] text-gray-800 dark:text-gray-100 rounded-bl-sm'
-                }`}
-              >
-                {m.images && m.images.length > 0 && (
-                  <div className="mb-2 flex flex-wrap gap-1.5">
-                    {m.images.map((src, idx) => (
-                      <img
-                        key={idx}
-                        src={src}
-                        alt="已上传图片"
-                        className="h-24 w-24 rounded-xl object-cover border border-white/20"
-                      />
-                    ))}
-                  </div>
-                )}
-
-                <div className="whitespace-pre-wrap">
-                  {m.content || (isStreaming ? '正在生成回复...' : '')}
-                </div>
-
-                {m.failedPrompt && (
-                  <div className="mt-2.5 flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isStreaming}
-                      onClick={() => void handleRetryMessage(m.id, m.failedPrompt!, m.failedImages)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/25 disabled:opacity-40 cursor-pointer"
+              {m.visuals && m.visuals.length > 0 && (
+                <div className="space-y-2.5 pl-1">
+                  {m.visuals.map((v) => (
+                    <div
+                      key={v.id}
+                      className="liquid-glass-panel max-w-[96%] overflow-hidden rounded-2xl"
                     >
-                      <span className="material-symbols-outlined text-[15px]">refresh</span>
-                      重新发送
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {m.visuals && m.visuals.length > 0 && (
-              <div className="space-y-2.5 pl-1">
-                {m.visuals.map((v) => (
-                  <div
-                    key={v.id}
-                    className="max-w-[96%] overflow-hidden rounded-2xl border border-primary/30 bg-white/95 dark:bg-[#19143B]/95 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between border-b border-primary/15 px-3.5 py-2 text-xs font-semibold text-primary">
-                      <span className="flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-[15px]">web</span>
-                        {v.title}
-                      </span>
-                    </div>
-                    <iframe
-                      title={v.title}
-                      sandbox="allow-scripts"
-                      srcDoc={buildVisualSrcDoc(v.html)}
-                      style={{ height: `${v.height}px` }}
-                      className="w-full border-0 bg-transparent"
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {m.actions && m.actions.length > 0 && (
-              <div className="space-y-2 pl-1">
-                {m.actions.map((act) => (
-                  <div
-                    key={act.id}
-                    className="max-w-[88%] rounded-2xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <span className="font-medium text-gray-800 dark:text-gray-100">
-                      {act.summary}
-                    </span>
-                    {act.status === 'pending' ? (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleConfirmAction(m.id, act)}
-                          className="rounded-lg bg-primary px-2.5 py-1 font-semibold text-white hover:bg-primary/90 cursor-pointer"
-                        >
-                          确认执行
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRejectAction(m.id, act.id)}
-                          className="rounded-lg border border-border-light dark:border-white/20 px-2.5 py-1 text-gray-600 dark:text-gray-300 cursor-pointer"
-                        >
-                          取消
-                        </button>
+                      <div className="flex items-center justify-between border-b border-primary/15 px-3.5 py-2 text-xs font-semibold text-primary">
+                        <span className="flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[15px]">web</span>
+                          {v.title}
+                        </span>
                       </div>
-                    ) : (
-                      <span
-                        className={`font-medium ${
-                          act.status === 'done' ? 'text-emerald-500' : 'text-gray-400'
-                        }`}
-                      >
-                        {act.status === 'done' ? '已执行' : '已取消'}
+                      <iframe
+                        title={v.title}
+                        sandbox="allow-scripts"
+                        srcDoc={buildVisualSrcDoc(v.html)}
+                        style={{ height: `${v.height}px` }}
+                        className="w-full border-0 bg-transparent"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {m.actions && m.actions.length > 0 && (
+                <div className="space-y-2 pl-1">
+                  {m.actions.map((act) => (
+                    <div
+                      key={act.id}
+                      className="liquid-glass-panel max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span className="font-medium text-gray-800 dark:text-gray-100">
+                        {act.summary}
                       </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+                      {act.status === 'pending' ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleConfirmAction(m.id, act)}
+                            className="tactile-btn-primary rounded-full px-3 py-1 font-semibold text-white cursor-pointer"
+                          >
+                            确认执行
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRejectAction(m.id, act.id)}
+                            className="tactile-btn rounded-full px-3 py-1 text-gray-600 dark:text-gray-300 cursor-pointer"
+                          >
+                            取消
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          className={`font-medium ${
+                            act.status === 'done' ? 'text-emerald-500' : 'text-gray-400'
+                          }`}
+                        >
+                          {act.status === 'done' ? '已执行' : '已取消'}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))
+        )}
         <div ref={bottomRef} />
       </div>
 
@@ -763,8 +800,11 @@ const AiAdvisor = () => {
         </div>
       )}
 
-      {/* Input Bar */}
-      <form onSubmit={handleSubmit} className="flex gap-2 shrink-0">
+      {/* Unified Floating Liquid Glass Composer Pill */}
+      <form
+        onSubmit={handleSubmit}
+        className="liquid-glass-panel flex items-center gap-1.5 rounded-full p-1.5 shrink-0"
+      >
         <input
           ref={fileInputRef}
           type="file"
@@ -776,10 +816,10 @@ const AiAdvisor = () => {
           type="button"
           disabled={isStreaming}
           onClick={() => fileInputRef.current?.click()}
-          title="上传账单 / 小票图片自动记账"
-          className="tactile-btn flex items-center justify-center rounded-2xl px-3.5 py-3 text-gray-600 dark:text-gray-200 disabled:opacity-40 cursor-pointer"
+          title="上传账单 / 小票图片"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-600 dark:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer transition-colors"
         >
-          <span className="material-symbols-outlined text-[20px]">add_photo_alternate</span>
+          <span className="material-symbols-outlined text-[19px]">add_photo_alternate</span>
         </button>
         <input
           ref={inputRef}
@@ -788,16 +828,17 @@ const AiAdvisor = () => {
           onChange={(e) => setInput(e.target.value)}
           onInput={(e) => setInput(e.currentTarget.value)}
           onCompositionEnd={(e) => setInput(e.currentTarget.value)}
-          placeholder="输入问题，或上传小票/账单截图让我自动记账..."
+          placeholder="说点什么，或发张小票..."
           readOnly={isStreaming}
-          className="tactile-input flex-1 min-w-0 rounded-2xl px-4 py-3 text-sm text-gray-900 dark:text-white"
+          className="flex-1 min-w-0 bg-transparent px-1.5 py-1.5 text-sm text-gray-900 dark:text-white placeholder-gray-400 outline-none"
         />
         <button
           type="submit"
           disabled={isStreaming}
-          className="tactile-btn-primary flex items-center justify-center rounded-2xl px-4 py-3 text-white disabled:opacity-40 cursor-pointer"
+          aria-label="发送"
+          className="tactile-btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[20px]">send</span>
+          <span className="material-symbols-outlined text-[18px]">arrow_upward</span>
         </button>
       </form>
     </div>
